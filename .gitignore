@@ -1,0 +1,15 @@
+# Dependências
+/node_modules
+
+# Arquivos gerados pelo Next.js
+/.next
+/out
+next-env.d.ts
+*.tsbuildinfo
+
+# Variáveis de ambiente (contêm chaves: nunca enviar ao repositório)
+.env*
+!.env.example
+
+# Registros
+*.log
