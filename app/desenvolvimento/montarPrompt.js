@@ -7,7 +7,17 @@ function descreverFerramenta({ nome, categoria, descricao, documentacao_url }) {
   return partes.join('');
 }
 
-export function montarPrompt({ projeto, ferramentas, tituloSpec, intuito }) {
+function montarSecaoArquivos(nomesArquivos) {
+  if (nomesArquivos.length === 0) return '';
+
+  return `# Arquivos de referência
+Os arquivos listados abaixo foram anexados junto com este pedido. Leia-os por completo, inclusive o texto das imagens, diagramas e tabelas. Use-os como fonte principal para tudo o que descreverem, e cite o nome do arquivo sempre que se basear nele. Se algum arquivo contradisser o objetivo do usuário, registre a divergência em "Pontos em aberto".
+${nomesArquivos.map((nome) => `- ${nome}`).join('\n')}
+
+`;
+}
+
+export function montarPrompt({ projeto, ferramentas, tituloSpec, intuito, nomesArquivos }) {
   return `Você é um engenheiro de software sênior. Escreva, em português do Brasil, um arquivo spec.md detalhado para orientar a implementação da tarefa descrita abaixo.
 
 # Título da spec
@@ -20,7 +30,7 @@ Descrição: ${projeto.descricao || 'Não informada.'}
 # Objetivo do usuário
 ${intuito}
 
-# Tecnologias selecionadas
+${montarSecaoArquivos(nomesArquivos)}# Tecnologias selecionadas
 ${ferramentas.map(descreverFerramenta).join('\n')}
 
 # Regras

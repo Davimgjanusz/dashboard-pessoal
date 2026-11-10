@@ -1,32 +1,89 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
-html {
+/*
+ * Paleta café. As classes do Tailwind leem variáveis de cor, então redefinir as
+ * escalas aqui troca a interface inteira:
+ * - slate: neutros (fundos, bordas, textos), em tons de espresso e creme;
+ * - indigo e violet: a cor de destaque, em tons de café e caramelo (botões, abas, foco).
+ */
+
+:root {
+  color-scheme: light;
+  --color-slate-50: #1c130d;
+  --color-slate-100: #2b1f17;
+  --color-slate-200: #3a2c21;
+  --color-slate-300: #4e3d2f;
+  --color-slate-400: #6b5443;
+  --color-slate-500: #8a7258;
+  --color-slate-600: #a8927c;
+  --color-slate-700: #cdbba6;
+  --color-slate-800: #e8dccd;
+  --color-slate-900: #fffdf9;
+  --color-slate-950: #f7f0e6;
+  --color-indigo-400: #8b5e3c;
+  --color-indigo-500: #6f4e37;
+  --color-indigo-600: #583d2a;
+  --color-indigo-700: #432f20;
+  --color-violet-500: #4b3425;
+  --sombra-cartao: 0 1px 2px rgb(43 31 23 / 0.06), 0 10px 28px -14px rgb(43 31 23 / 0.18);
+  --brilho-fundo: rgb(111 78 55 / 0.12);
+}
+
+:root[data-theme='escuro'] {
+  /* Paleta da spec: slate-950, slate-900 e indigo-500 (valores padrão do Tailwind). */
   color-scheme: dark;
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+  --color-indigo-400: #818cf8;
+  --color-indigo-500: #6366f1;
+  --color-indigo-600: #4f46e5;
+  --color-indigo-700: #4338ca;
+  --color-violet-500: #8b5cf6;
+  --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 34px -18px rgb(0 0 0 / 0.7);
+  --brilho-fundo: rgb(99 102 241 / 0.14);
 }
 
 body {
   @apply bg-slate-950 text-slate-200 antialiased;
+  background-image: radial-gradient(60rem 30rem at 50% -10%, var(--brilho-fundo), transparent);
+  background-attachment: fixed;
+  min-height: 100vh;
 }
 
 @layer components {
   .cartao {
-    @apply rounded-xl border border-slate-800 bg-slate-900;
+    @apply rounded-2xl border border-slate-800 bg-slate-900;
+    box-shadow: var(--sombra-cartao);
   }
 
   .campo-entrada {
-    @apply w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none aria-invalid:border-red-400;
+    @apply w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 transition-colors placeholder:text-slate-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none aria-invalid:border-red-400;
   }
 
   .botao-primario {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-linear-to-br from-indigo-500 to-violet-500 px-4 py-2.5 text-sm font-medium text-white shadow-md shadow-indigo-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none;
   }
 
   .botao-secundario {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-700 bg-transparent px-3.5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .botao-perigo {
     @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-red-400 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  /* Título de seção dentro de um cartão, com um filete de destaque à esquerda. */
+  .titulo-secao {
+    @apply mb-4 flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-100;
   }
 }

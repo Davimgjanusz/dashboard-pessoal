@@ -2,28 +2,35 @@
 
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ExternalLink, LoaderCircle, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, ExternalLink, LoaderCircle, Plus, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import { cadastrarFerramenta, excluirFerramenta } from '../actions';
-import { CATEGORIAS_FERRAMENTA } from '../constantes';
+import { AREAS_FERRAMENTA, CATEGORIAS_FERRAMENTA, obterRotulo } from '../constantes';
 import { esquemaFerramenta } from '../esquemas';
 import { executarAcao } from '../executarAcao';
 import CampoFormulario from './CampoFormulario';
 import MensagemVazia from './MensagemVazia';
+import { useConfirmacao } from './ProvedorConfirmacao';
 
 const VALORES_INICIAIS = {
   nome: '',
   categoria: '',
+  area: '',
   descricao: '',
   documentacao_url: '',
 };
 
 function CartaoFerramenta({ ferramenta, aoExcluir, excluindo }) {
   return (
-    <article className="cartao flex flex-col gap-2 p-4">
+    <article className="group flex flex-col gap-2.5 rounded-xl border border-slate-800 bg-slate-950 p-4 transition-colors hover:border-slate-700">
       <div className="flex items-start justify-between gap-2">
-        <h4 className="font-medium wrap-anywhere text-slate-100">{ferramenta.nome}</h4>
+        <div className="min-w-0">
+          <h4 className="font-medium wrap-anywhere text-slate-100">{ferramenta.nome}</h4>
+          <span className="mt-1 inline-block rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-400">
+            {obterRotulo(CATEGORIAS_FERRAMENTA, ferramenta.categoria)}
+          </span>
+        </div>
         <button
           type="button"
           className="botao-perigo -mt-1 -mr-1 shrink-0"
@@ -34,18 +41,17 @@ function CartaoFerramenta({ ferramenta, aoExcluir, excluindo }) {
           <Trash2 className="size-4" aria-hidden="true" />
         </button>
       </div>
-      {ferramenta.descricao && (
-        <p className="text-sm wrap-anywhere text-slate-400">{ferramenta.descricao}</p>
-      )}
+      {ferramenta.descricao && <p className="text-sm leading-relaxed wrap-anywhere text-slate-400">{ferramenta.descricao}</p>}
       {ferramenta.documentacao_url && (
         <a
           href={ferramenta.documentacao_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-auto inline-flex items-center gap-1 pt-1 text-sm text-indigo-400 hover:underline"
+          className="mt-auto inline-flex w-fit items-center gap-1.5 pt-1 text-sm font-medium text-indigo-400 hover:underline"
         >
+          <BookOpen className="size-3.5" aria-hidden="true" />
           Documentação
-          <ExternalLink className="size-3.5" aria-hidden="true" />
+          <ExternalLink className="size-3" aria-hidden="true" />
         </a>
       )}
     </article>
@@ -54,6 +60,7 @@ function CartaoFerramenta({ ferramenta, aoExcluir, excluindo }) {
 
 export default function AbaFerramentas({ ferramentas, definirFerramentas }) {
   const [idEmExclusao, definirIdEmExclusao] = useState(null);
+  const confirmar = useConfirmacao();
   const {
     register,
     handleSubmit,
@@ -68,17 +75,18 @@ export default function AbaFerramentas({ ferramentas, definirFerramentas }) {
     const resultado = await executarAcao(cadastrarFerramenta, dados);
     if (!resultado.sucesso) return;
 
-    definirFerramentas((atuais) =>
-      [...atuais, resultado.dados].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
-    );
+    definirFerramentas((atuais) => [...atuais, resultado.dados].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
     reset(VALORES_INICIAIS);
     toast.success('Ferramenta cadastrada com sucesso!');
   }
 
   async function aoExcluir(ferramenta) {
-    const confirmou = window.confirm(
-      `Excluir "${ferramenta.nome}"? Ela também será removida dos projetos que a utilizam.`,
-    );
+    const confirmou = await confirmar({
+      titulo: 'Excluir ferramenta?',
+      mensagem: `A ferramenta "${ferramenta.nome}" será removida do catálogo. Essa ação não pode ser desfeita.`,
+      textoConfirmar: 'Excluir',
+      perigoso: true,
+    });
     if (!confirmou) return;
 
     definirIdEmExclusao(ferramenta.id);
@@ -90,10 +98,16 @@ export default function AbaFerramentas({ ferramentas, definirFerramentas }) {
     toast.success('Ferramenta excluída.');
   }
 
+  // Ferramentas sem área (cadastradas antes da subdivisão) ficam num grupo próprio.
+  const grupos = [
+    ...AREAS_FERRAMENTA.map((area) => ({ chave: area.valor, rotulo: area.rotulo, itens: ferramentas.filter((f) => f.area === area.valor) })),
+    { chave: '__sem_area__', rotulo: 'Sem área', itens: ferramentas.filter((f) => !f.area || !AREAS_FERRAMENTA.some((a) => a.valor === f.area)) },
+  ].filter((grupo) => grupo.itens.length > 0);
+
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[22rem_1fr]">
-      <form onSubmit={handleSubmit(aoCadastrar)} noValidate className="cartao space-y-4 p-5 lg:sticky lg:top-6">
-        <h2 className="text-base font-semibold text-slate-100">Nova ferramenta</h2>
+    <div className="grid items-start gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
+      <form onSubmit={handleSubmit(aoCadastrar)} noValidate className="cartao space-y-4 p-6 xl:sticky xl:top-6">
+        <h2 className="titulo-secao">Nova ferramenta</h2>
 
         <CampoFormulario rotulo="Nome" idCampo="ferramenta-nome" erro={errors.nome}>
           <input
@@ -106,14 +120,20 @@ export default function AbaFerramentas({ ferramentas, definirFerramentas }) {
         </CampoFormulario>
 
         <CampoFormulario rotulo="Categoria" idCampo="ferramenta-categoria" erro={errors.categoria}>
-          <select
-            id="ferramenta-categoria"
-            className="campo-entrada"
-            aria-invalid={Boolean(errors.categoria)}
-            {...register('categoria')}
-          >
+          <select id="ferramenta-categoria" className="campo-entrada" aria-invalid={Boolean(errors.categoria)} {...register('categoria')}>
             <option value="">Selecione…</option>
             {CATEGORIAS_FERRAMENTA.map(({ valor, rotulo }) => (
+              <option key={valor} value={valor}>
+                {rotulo}
+              </option>
+            ))}
+          </select>
+        </CampoFormulario>
+
+        <CampoFormulario rotulo="Área (opcional)" idCampo="ferramenta-area" erro={errors.area}>
+          <select id="ferramenta-area" className="campo-entrada" aria-invalid={Boolean(errors.area)} {...register('area')}>
+            <option value="">Sem área</option>
+            {AREAS_FERRAMENTA.map(({ valor, rotulo }) => (
               <option key={valor} value={valor}>
                 {rotulo}
               </option>
@@ -143,45 +163,34 @@ export default function AbaFerramentas({ ferramentas, definirFerramentas }) {
         </CampoFormulario>
 
         <button type="submit" className="botao-primario w-full" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Plus className="size-4" aria-hidden="true" />
-          )}
+          {isSubmitting ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
           Cadastrar
         </button>
       </form>
 
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-8">
         {ferramentas.length === 0 && (
-          <MensagemVazia
-            titulo="Nenhuma ferramenta cadastrada"
-            descricao="Use o formulário para adicionar a primeira tecnologia ao catálogo."
-          />
+          <MensagemVazia titulo="Nenhuma ferramenta cadastrada" descricao="Use o formulário para adicionar a primeira tecnologia ao catálogo." />
         )}
 
-        {CATEGORIAS_FERRAMENTA.map(({ valor, rotulo }) => {
-          const ferramentasDaCategoria = ferramentas.filter(({ categoria }) => categoria === valor);
-          if (ferramentasDaCategoria.length === 0) return null;
-
-          return (
-            <section key={valor}>
-              <h3 className="mb-3 text-sm font-semibold text-slate-400">
-                {rotulo} ({ferramentasDaCategoria.length})
-              </h3>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {ferramentasDaCategoria.map((ferramenta) => (
-                  <CartaoFerramenta
-                    key={ferramenta.id}
-                    ferramenta={ferramenta}
-                    aoExcluir={aoExcluir}
-                    excluindo={idEmExclusao === ferramenta.id}
-                  />
-                ))}
-              </div>
-            </section>
-          );
-        })}
+        {grupos.map((grupo) => (
+          <section key={grupo.chave} aria-labelledby={`area-${grupo.chave}`} className="cartao p-5">
+            <h3 id={`area-${grupo.chave}`} className="titulo-secao">
+              {grupo.rotulo}
+              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-400">{grupo.itens.length}</span>
+            </h3>
+            <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              {grupo.itens.map((ferramenta) => (
+                <CartaoFerramenta
+                  key={ferramenta.id}
+                  ferramenta={ferramenta}
+                  aoExcluir={aoExcluir}
+                  excluindo={idEmExclusao === ferramenta.id}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );
