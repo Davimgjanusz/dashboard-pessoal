@@ -302,7 +302,7 @@ export default function AbaProducao({ projetos, definirProjetos, ferramentas, pa
       ferramentas: ferramentasEscolhidas,
       tituloSpec: dados.titulo_spec,
       intuito: dados.intuito,
-      nomesArquivos: arquivosEscolhidos.map(({ nome }) => nome),
+      arquivos: arquivosEscolhidos.map((arquivo) => ({ ...arquivo, caminho: caminhoDoArquivo(pastas, arquivo) })),
     });
     const caracteres = promptEstimado.length + arquivosTexto.reduce((total, arquivo) => total + Number(arquivo.tamanho_bytes), 0);
     const tokens = Math.ceil(caracteres / 4);

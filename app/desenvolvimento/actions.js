@@ -27,6 +27,7 @@ import {
   esquemaPasta,
   esquemaProjeto,
 } from './esquemas';
+import { caminhoDoArquivo } from './diretorioUtils';
 import { montarPrompt, removerBlocoExterno } from './montarPrompt';
 
 const TEMPO_LIMITE_GEMINI_MS = 120000;
@@ -652,12 +653,17 @@ export async function gerarSpec(dadosRecebidos) {
     const nomesArquivos = arquivos.map((arquivo) => arquivo.nome);
     const conteudosDosArquivos = await baixarArquivos(arquivos);
 
+    // As pastas entram só para que o prompt cite o caminho completo de cada arquivo.
+    const pastas = arquivos.length > 0
+      ? exigirDados(await supabase.from('diretorio_pastas').select('id, nome, pasta_pai_id'))
+      : [];
+
     const prompt = montarPrompt({
       projeto,
       ferramentas,
       tituloSpec: titulo_spec,
       intuito,
-      nomesArquivos,
+      arquivos: arquivos.map((arquivo) => ({ ...arquivo, caminho: caminhoDoArquivo(pastas, arquivo) })),
     });
     const cliente = criarClienteGemini();
     const enviadosNaApi = [];
