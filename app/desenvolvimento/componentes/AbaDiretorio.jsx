@@ -8,6 +8,7 @@ import {
   enviarArquivo,
   excluirArquivo,
   excluirPasta,
+  importarZip,
   listarDiretorio,
   moverArquivo,
   moverPasta,
@@ -25,9 +26,12 @@ import {
   identificarTipoArquivo,
 } from '../constantes';
 import { caminhoDaPasta, chaveDeId, montarTrilha, ordenarPorNome } from '../diretorioUtils';
-import { executarAcao } from '../executarAcao';
-import MensagemVazia from './MensagemVazia';
-import { useConfirmacao } from './ProvedorConfirmacao';
+import { executarAcao } from '@/biblioteca/executarAcao';
+import { EXTENSOES_ACEITAS_COM_ZIP, LIMITE_BYTES_ZIP, ehArquivoZip } from '@/biblioteca/arquivos';
+import { resumirImportacao } from '@/biblioteca/pacoteZip';
+import MensagemVazia from '@/app/componentes/MensagemVazia';
+import Modal from '@/app/componentes/Modal';
+import { useConfirmacao } from '@/app/componentes/ProvedorConfirmacao';
 
 // Remove acentos e diferenças de maiúsculas para comparar nomes na busca.
 function normalizarTexto(texto) {
@@ -134,44 +138,12 @@ function ModalMover({ item, pastas, aoCancelar, aoConfirmar }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-sm">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titulo-mover"
-        className="cartao flex max-h-[80vh] w-full max-w-md flex-col gap-4 p-6 shadow-2xl"
-      >
-        <div>
-          <h2 id="titulo-mover" className="text-base font-semibold text-slate-50">
-            Mover &quot;{item.nome}&quot;
-          </h2>
-          <p className="mt-1 text-sm text-slate-400">Escolha a pasta de destino.</p>
-        </div>
-
-        <ul role="radiogroup" aria-label="Pastas de destino" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-          {opcoes.map((opcao) => {
-            const selecionada = chaveDeId(opcao.id) === chaveDeId(destino);
-            return (
-              <li key={`destino-${chaveDeId(opcao.id)}`}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={selecionada}
-                  disabled={opcao.desabilitada}
-                  onClick={() => definirDestino(opcao.id)}
-                  className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                    selecionada ? 'bg-indigo-500/15 text-slate-50' : 'text-slate-300 hover:bg-slate-800'
-                  }`}
-                >
-                  <Folder className="size-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  <span className="min-w-0 wrap-anywhere">{opcao.rotulo}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-
-        <div className="flex justify-end gap-2">
+    <Modal
+      titulo={`Mover "${item.nome}"`}
+      descricao="Escolha a pasta de destino."
+      aoFechar={aoCancelar}
+      rodape={
+        <>
           <button type="button" className="botao-secundario" onClick={aoCancelar}>
             Cancelar
           </button>
@@ -183,9 +155,32 @@ function ModalMover({ item, pastas, aoCancelar, aoConfirmar }) {
           >
             Mover aqui
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <ul role="radiogroup" aria-label="Pastas de destino" className="space-y-0.5">
+        {opcoes.map((opcao) => {
+          const selecionada = chaveDeId(opcao.id) === chaveDeId(destino);
+          return (
+            <li key={`destino-${chaveDeId(opcao.id)}`}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={selecionada}
+                disabled={opcao.desabilitada}
+                onClick={() => definirDestino(opcao.id)}
+                className={`linha linha-clicavel disabled:cursor-not-allowed disabled:opacity-40 ${
+                  selecionada ? 'linha-ativa' : ''
+                }`}
+              >
+                <Folder className="size-4 shrink-0 text-texto-fraco" aria-hidden="true" />
+                <span className="min-w-0 wrap-anywhere">{opcao.rotulo}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Modal>
   );
 }
 
@@ -221,10 +216,10 @@ function LinhaDiretorio({
             if (evento.key === 'Escape') aoCancelarEdicao();
           }}
         />
-        <button type="button" className="botao-perigo" aria-label="Salvar nome" onClick={aoSalvarEdicao} disabled={ocupado}>
+        <button type="button" className="botao-icone" aria-label="Salvar nome" onClick={aoSalvarEdicao} disabled={ocupado}>
           <Check className="size-4" aria-hidden="true" />
         </button>
-        <button type="button" className="botao-perigo" aria-label="Cancelar edição" onClick={aoCancelarEdicao}>
+        <button type="button" className="botao-icone" aria-label="Cancelar edição" onClick={aoCancelarEdicao}>
           <X className="size-4" aria-hidden="true" />
         </button>
       </li>
@@ -233,39 +228,31 @@ function LinhaDiretorio({
 
   const conteudo = (
     <>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-800">
-        <Icone className="size-4 text-indigo-400" aria-hidden="true" />
-      </span>
-      <span className="min-w-0">
-        <span className="block wrap-anywhere text-slate-100">{nome}</span>
-        {detalhe && <span className="block text-xs text-slate-500">{detalhe}</span>}
-      </span>
+      <Icone className="size-4 shrink-0 text-texto-fraco" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate text-texto">{nome}</span>
+      {detalhe && <span className="meta shrink-0">{detalhe}</span>}
     </>
   );
 
   return (
-    <li className="group flex items-center gap-2 rounded-xl px-3 py-2 transition-colors hover:bg-slate-800/60">
+    <li className="group flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-superficie-2">
       {aoAbrir ? (
-        <button
-          type="button"
-          onClick={aoAbrir}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left text-sm"
-        >
+        <button type="button" onClick={aoAbrir} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left text-sm">
           {conteudo}
         </button>
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-3 text-sm">{conteudo}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 text-sm">{conteudo}</div>
       )}
-      <div className="flex shrink-0 items-center gap-0.5 opacity-80 transition-opacity group-hover:opacity-100">
+      <div className="flex shrink-0 items-center">
         {aoVisualizar && (
-          <button type="button" className="botao-perigo" aria-label={`Abrir ${nome}`} onClick={aoVisualizar} disabled={ocupado}>
+          <button type="button" className="botao-icone" aria-label={`Abrir ${nome}`} onClick={aoVisualizar} disabled={ocupado}>
             <ExternalLink className="size-4" aria-hidden="true" />
           </button>
         )}
-        <button type="button" className="botao-perigo" aria-label={`Mover ${nome}`} onClick={aoMover} disabled={ocupado}>
+        <button type="button" className="botao-icone" aria-label={`Mover ${nome}`} onClick={aoMover} disabled={ocupado}>
           <Move className="size-4" aria-hidden="true" />
         </button>
-        <button type="button" className="botao-perigo" aria-label={`Renomear ${nome}`} onClick={aoRenomear} disabled={ocupado}>
+        <button type="button" className="botao-icone" aria-label={`Renomear ${nome}`} onClick={aoRenomear} disabled={ocupado}>
           <Pencil className="size-4" aria-hidden="true" />
         </button>
         <button type="button" className="botao-perigo" aria-label={`Excluir ${nome}`} onClick={aoExcluir} disabled={ocupado}>
@@ -335,12 +322,15 @@ export default function AbaDiretorio({ pastas, arquivos, definirPastas, definirA
     if (!arquivo) return;
 
     // Valida antes de enviar, para dar feedback imediato sem esperar o servidor.
-    if (!identificarTipoArquivo(arquivo.name)) {
-      toast.error(`Tipo de arquivo não aceito. Use: ${EXTENSOES_ACEITAS.join(', ')}.`);
+    const pacote = ehArquivoZip(arquivo.name);
+    if (!pacote && !identificarTipoArquivo(arquivo.name)) {
+      toast.error(`Tipo de arquivo não aceito. Use: ${EXTENSOES_ACEITAS_COM_ZIP.join(', ')}.`);
       return;
     }
-    if (arquivo.size > LIMITE_BYTES_ARQUIVO) {
-      toast.error(`O arquivo tem ${formatarTamanho(arquivo.size)}. O limite é ${formatarTamanho(LIMITE_BYTES_ARQUIVO)}.`);
+
+    const limite = pacote ? LIMITE_BYTES_ZIP : LIMITE_BYTES_ARQUIVO;
+    if (arquivo.size > limite) {
+      toast.error(`O arquivo tem ${formatarTamanho(arquivo.size)}. O limite é ${formatarTamanho(limite)}.`);
       return;
     }
 
@@ -349,10 +339,32 @@ export default function AbaDiretorio({ pastas, arquivos, definirPastas, definirA
     formulario.append('pasta_id', pastaAtualValida === null ? '' : String(pastaAtualValida));
 
     definirEnviando(true);
-    const resultado = await executarAcao(enviarArquivo, formulario);
-    definirEnviando(false);
-    if (!resultado.sucesso) return;
+    const resultado = await executarAcao(pacote ? importarZip : enviarArquivo, formulario);
 
+    if (!resultado.sucesso) {
+      definirEnviando(false);
+      return;
+    }
+
+    if (pacote) {
+      // O pacote pode ter criado pastas, então o diretório é recarregado inteiro.
+      const diretorio = await executarAcao(listarDiretorio);
+      if (diretorio.sucesso) {
+        definirPastas(diretorio.dados.pastas);
+        definirArquivos(diretorio.dados.arquivos);
+      }
+      definirEnviando(false);
+      toast.success(
+        resumirImportacao({
+          importados: resultado.dados.importados,
+          ignorados: resultado.dados.ignorados,
+          pastasCriadas: resultado.dados.pastasCriadas,
+        }),
+      );
+      return;
+    }
+
+    definirEnviando(false);
     definirArquivos((atuais) => [...atuais, resultado.dados].sort(ordenarPorNome));
     toast.success('Arquivo enviado.');
   }
@@ -543,8 +555,8 @@ export default function AbaDiretorio({ pastas, arquivos, definirPastas, definirA
           </button>
           <label className={`botao-primario ${enviando ? 'pointer-events-none opacity-60' : ''}`}>
             {enviando ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Upload className="size-4" aria-hidden="true" />}
-            {enviando ? 'Enviando…' : 'Enviar arquivo'}
-            <input type="file" accept={EXTENSOES_ACEITAS.join(',')} className="sr-only" disabled={enviando} onChange={aoEscolherArquivo} />
+            {enviando ? 'Enviando…' : 'Enviar arquivo ou .zip'}
+            <input type="file" accept={EXTENSOES_ACEITAS_COM_ZIP.join(',')} className="sr-only" disabled={enviando} onChange={aoEscolherArquivo} />
           </label>
         </div>
 
@@ -603,7 +615,7 @@ export default function AbaDiretorio({ pastas, arquivos, definirPastas, definirA
                       </button>
                       <button
                         type="button"
-                        className="botao-perigo"
+                        className="botao-icone"
                         aria-label={`Mover ${pasta.nome}`}
                         onClick={() => definirItemAMover({ tipo: 'pasta', id: pasta.id, nome: pasta.nome, pasta_atual_id: pasta.pasta_pai_id })}
                       >
@@ -628,7 +640,7 @@ export default function AbaDiretorio({ pastas, arquivos, definirPastas, definirA
                       </button>
                       <button
                         type="button"
-                        className="botao-perigo"
+                        className="botao-icone"
                         aria-label={`Mover ${arquivo.nome}`}
                         onClick={() => definirItemAMover({ tipo: 'arquivo', id: arquivo.id, nome: arquivo.nome, pasta_atual_id: arquivo.pasta_id })}
                       >
@@ -686,7 +698,9 @@ export default function AbaDiretorio({ pastas, arquivos, definirPastas, definirA
         </div>
 
         <p className="text-xs text-slate-500">
-          Aceitos: {TIPOS_ARQUIVO.map(({ rotulo }) => rotulo).join(', ')}. Limite de {formatarTamanho(LIMITE_BYTES_ARQUIVO)} por arquivo.
+          Aceitos: {TIPOS_ARQUIVO.map(({ rotulo }) => rotulo).join(', ')} e pacotes .zip, que são abertos na importação
+          recriando as pastas de dentro. Limite de {formatarTamanho(LIMITE_BYTES_ARQUIVO)} por arquivo e{' '}
+          {formatarTamanho(LIMITE_BYTES_ZIP)} por pacote.
         </p>
       </section>
 

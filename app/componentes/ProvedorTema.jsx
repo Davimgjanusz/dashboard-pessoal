@@ -50,27 +50,28 @@ export function useTema() {
   return contexto;
 }
 
-// Dois botões em grupo: Claro e Escuro.
 export function SeletorTema() {
   const { temaEfetivo, definirTema } = useTema();
 
   return (
-    <div role="group" aria-label="Tema da interface" className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1">
+    <div role="group" aria-label="Tema da interface" className="flex gap-1">
       {OPCOES_TEMA.map(({ valor, rotulo, Icone }) => {
-        const ativa = temaEfetivo === valor;
+        const ativo = temaEfetivo === valor;
         return (
           <button
             key={valor}
             type="button"
-            aria-pressed={ativa}
+            aria-pressed={ativo}
             aria-label={`Tema ${rotulo.toLowerCase()}`}
             onClick={() => definirTema(valor)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-              ativa ? 'bg-indigo-500 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+            className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
+              ativo
+                ? 'border-destaque bg-destaque-suave text-texto'
+                : 'border-borda text-texto-fraco hover:bg-superficie-2 hover:text-texto'
             }`}
           >
             <Icone className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">{rotulo}</span>
+            {rotulo}
           </button>
         );
       })}

@@ -1,18 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { LoaderCircle, Pencil, Plus, Trash2, Wand2, X, Check } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { LoaderCircle, Pencil, Plus, Search, Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'react-toastify';
+import Modal from '@/app/componentes/Modal';
+import { useConfirmacao } from '@/app/componentes/ProvedorConfirmacao';
+import { executarAcao } from '@/biblioteca/executarAcao';
 import {
   atualizarIntuitoModelo,
   criarIntuitoModelo,
   excluirIntuitoModelo,
   listarIntuitoModelos,
 } from '../actions';
+import { normalizarTexto } from '../constantes';
 import { chaveDeId } from '../diretorioUtils';
-import { executarAcao } from '../executarAcao';
-import MensagemVazia from './MensagemVazia';
-import { useConfirmacao } from './ProvedorConfirmacao';
 
 const FORMULARIO_VAZIO = { id: null, nome: '', texto: '' };
 
@@ -23,6 +24,7 @@ export default function ModelosIntuito({ intuitoAtual, aoUsar }) {
   const [formulario, definirFormulario] = useState(null);
   const [salvando, definirSalvando] = useState(false);
   const [idOcupado, definirIdOcupado] = useState(null);
+  const [busca, definirBusca] = useState('');
   const confirmar = useConfirmacao();
 
   useEffect(() => {
@@ -39,13 +41,20 @@ export default function ModelosIntuito({ intuitoAtual, aoUsar }) {
     };
   }, []);
 
+  const filtrados = useMemo(() => {
+    const termo = normalizarTexto(busca.trim());
+    if (!termo) return modelos;
+    return modelos.filter((modelo) => normalizarTexto(`${modelo.nome} ${modelo.texto}`).includes(termo));
+  }, [modelos, busca]);
+
   async function salvarFormulario(evento) {
     evento.preventDefault();
     definirSalvando(true);
     const dados = { nome: formulario.nome, texto: formulario.texto };
-    const resultado = formulario.id === null
-      ? await executarAcao(criarIntuitoModelo, dados)
-      : await executarAcao(atualizarIntuitoModelo, formulario.id, dados);
+    const resultado =
+      formulario.id === null
+        ? await executarAcao(criarIntuitoModelo, dados)
+        : await executarAcao(atualizarIntuitoModelo, formulario.id, dados);
     definirSalvando(false);
     if (!resultado.sucesso) return;
 
@@ -53,8 +62,9 @@ export default function ModelosIntuito({ intuitoAtual, aoUsar }) {
       const semAnterior = atuais.filter(({ id }) => chaveDeId(id) !== chaveDeId(resultado.dados.id));
       return [...semAnterior, resultado.dados].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     });
+    const criado = formulario.id === null;
     definirFormulario(null);
-    toast.success(formulario.id === null ? 'Modelo criado.' : 'Modelo atualizado.');
+    toast.success(criado ? 'Modelo criado.' : 'Modelo atualizado.');
   }
 
   async function usar(modelo) {
@@ -69,6 +79,7 @@ export default function ModelosIntuito({ intuitoAtual, aoUsar }) {
       if (!confirmou) return;
     }
     aoUsar(modelo.texto);
+    toast.success(`Modelo "${modelo.nome}" aplicado ao intuito.`);
   }
 
   async function excluir(modelo) {
@@ -90,102 +101,130 @@ export default function ModelosIntuito({ intuitoAtual, aoUsar }) {
   }
 
   return (
-    <div className="space-y-4">
-      {!formulario && (
-        <button type="button" className="botao-secundario" onClick={() => definirFormulario(FORMULARIO_VAZIO)}>
-          <Plus className="size-4" aria-hidden="true" />
-          Novo modelo
+    <div className="space-y-2.5">
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <label htmlFor="busca-modelos" className="sr-only">
+            Buscar modelos de intuito
+          </label>
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-texto-fraco" aria-hidden="true" />
+          <input
+            id="busca-modelos"
+            type="search"
+            className="campo-entrada campo-busca py-1.5 text-xs"
+            placeholder="Buscar modelo…"
+            value={busca}
+            onChange={(evento) => definirBusca(evento.target.value)}
+          />
+        </div>
+        <button type="button" className="botao-secundario shrink-0" onClick={() => definirFormulario(FORMULARIO_VAZIO)}>
+          <Plus className="size-3.5" aria-hidden="true" />
+          Novo
         </button>
-      )}
-
-      {formulario && (
-        <form onSubmit={salvarFormulario} noValidate className="space-y-3 rounded-lg border border-slate-800 p-4">
-          <h3 className="text-sm font-semibold text-slate-200">{formulario.id === null ? 'Novo modelo' : 'Editar modelo'}</h3>
-          <div>
-            <label htmlFor="modelo-intuito-nome" className="mb-1.5 block text-sm font-medium text-slate-300">
-              Nome
-            </label>
-            <input
-              id="modelo-intuito-nome"
-              maxLength={80}
-              className="campo-entrada"
-              value={formulario.nome}
-              onChange={(evento) => definirFormulario({ ...formulario, nome: evento.target.value })}
-            />
-          </div>
-          <div>
-            <label htmlFor="modelo-intuito-texto" className="mb-1.5 block text-sm font-medium text-slate-300">
-              Texto do intuito
-            </label>
-            <textarea
-              id="modelo-intuito-texto"
-              rows={4}
-              maxLength={10000}
-              className="campo-entrada"
-              value={formulario.texto}
-              onChange={(evento) => definirFormulario({ ...formulario, texto: evento.target.value })}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="botao-secundario" onClick={() => definirFormulario(null)}>
-              <X className="size-4" aria-hidden="true" />
-              Cancelar
-            </button>
-            <button type="submit" className="botao-primario" disabled={salvando}>
-              {salvando ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
-              Salvar
-            </button>
-          </div>
-        </form>
-      )}
+      </div>
 
       {carregando && (
-        <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-400">
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+        <p className="flex items-center gap-2 py-4 text-xs text-texto-fraco">
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
           Carregando modelos…
-        </div>
+        </p>
       )}
 
-      {!carregando && modelos.length === 0 && (
-        <MensagemVazia titulo="Nenhum modelo de intuito" descricao="Crie modelos para reaproveitar textos de objetivo." />
+      {!carregando && filtrados.length === 0 && (
+        <p className="py-4 text-center text-xs text-texto-fraco">
+          {modelos.length === 0 ? 'Nenhum modelo salvo ainda.' : 'Nenhum modelo corresponde à busca.'}
+        </p>
       )}
 
-      {!carregando && modelos.length > 0 && (
-        <ul className="space-y-2">
-          {modelos.map((modelo) => {
-            const ocupado = chaveDeId(idOcupado) === chaveDeId(modelo.id) && idOcupado !== null;
+      {!carregando && filtrados.length > 0 && (
+        <ul className="max-h-72 space-y-1 overflow-y-auto pr-0.5">
+          {filtrados.map((modelo) => {
+            const ocupado = idOcupado !== null && chaveDeId(idOcupado) === chaveDeId(modelo.id);
             return (
-              <li key={modelo.id} className="flex items-start gap-2 rounded-lg border border-slate-800 bg-slate-950 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium wrap-anywhere text-slate-100">{modelo.nome}</p>
-                  <p className="line-clamp-2 text-xs wrap-anywhere text-slate-500">{modelo.texto}</p>
+              <li key={modelo.id} className="group rounded-md border border-borda p-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium wrap-anywhere text-texto">{modelo.nome}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs wrap-anywhere text-texto-fraco">{modelo.texto}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      className="botao-icone"
+                      aria-label={`Editar ${modelo.nome}`}
+                      onClick={() => definirFormulario({ id: modelo.id, nome: modelo.nome, texto: modelo.texto })}
+                      disabled={ocupado}
+                    >
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="botao-perigo"
+                      aria-label={`Excluir ${modelo.nome}`}
+                      onClick={() => excluir(modelo)}
+                      disabled={ocupado}
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-                <button type="button" className="botao-secundario" onClick={() => usar(modelo)} disabled={ocupado}>
-                  <Wand2 className="size-4" aria-hidden="true" />
+                <button type="button" className="botao-sutil mt-1.5 px-2 py-1 text-xs" onClick={() => usar(modelo)} disabled={ocupado}>
+                  <Wand2 className="size-3.5" aria-hidden="true" />
                   Usar
-                </button>
-                <button
-                  type="button"
-                  className="botao-perigo"
-                  aria-label={`Editar ${modelo.nome}`}
-                  onClick={() => definirFormulario({ id: modelo.id, nome: modelo.nome, texto: modelo.texto })}
-                  disabled={ocupado}
-                >
-                  <Pencil className="size-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="botao-perigo"
-                  aria-label={`Excluir ${modelo.nome}`}
-                  onClick={() => excluir(modelo)}
-                  disabled={ocupado}
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
                 </button>
               </li>
             );
           })}
         </ul>
+      )}
+
+      {formulario && (
+        <Modal
+          titulo={formulario.id === null ? 'Novo modelo de intuito' : 'Editar modelo de intuito'}
+          tamanho="grande"
+          aoFechar={() => definirFormulario(null)}
+          rodape={
+            <>
+              <button type="button" className="botao-secundario" onClick={() => definirFormulario(null)}>
+                Cancelar
+              </button>
+              <button type="submit" form="formulario-modelo-intuito" className="botao-primario" disabled={salvando}>
+                {salvando && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                Salvar
+              </button>
+            </>
+          }
+        >
+          <form id="formulario-modelo-intuito" onSubmit={salvarFormulario} noValidate className="space-y-3">
+            <div>
+              <label htmlFor="modelo-intuito-nome" className="rotulo-campo">
+                Nome
+              </label>
+              <input
+                id="modelo-intuito-nome"
+                autoFocus
+                maxLength={80}
+                className="campo-entrada"
+                placeholder="Ex.: Nova funcionalidade"
+                value={formulario.nome}
+                onChange={(evento) => definirFormulario({ ...formulario, nome: evento.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="modelo-intuito-texto" className="rotulo-campo">
+                Texto do intuito
+              </label>
+              <textarea
+                id="modelo-intuito-texto"
+                rows={14}
+                maxLength={10000}
+                className="campo-entrada font-mono text-xs"
+                value={formulario.texto}
+                onChange={(evento) => definirFormulario({ ...formulario, texto: evento.target.value })}
+              />
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

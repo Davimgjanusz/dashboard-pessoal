@@ -1,89 +1,659 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
-/*
- * Paleta café. As classes do Tailwind leem variáveis de cor, então redefinir as
- * escalas aqui troca a interface inteira:
- * - slate: neutros (fundos, bordas, textos), em tons de espresso e creme;
- * - indigo e violet: a cor de destaque, em tons de café e caramelo (botões, abas, foco).
- */
+/* ==========================================================================
+   SEGUNDO CÉREBRO — folha de estilos
+   Direção visual: ferramenta de trabalho, não vitrine. Superfícies planas,
+   contorno de 1px no lugar de sombra, cantos discretos, uma única cor de
+   destaque usada com parcimônia. Sem gradiente em lugar nenhum.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Temas
+   Claro: papel e tinta.  Escuro: grafite e cobre.
+   -------------------------------------------------------------------------- */
 
 :root {
   color-scheme: light;
-  --color-slate-50: #1c130d;
-  --color-slate-100: #2b1f17;
-  --color-slate-200: #3a2c21;
-  --color-slate-300: #4e3d2f;
-  --color-slate-400: #6b5443;
-  --color-slate-500: #8a7258;
-  --color-slate-600: #a8927c;
-  --color-slate-700: #cdbba6;
-  --color-slate-800: #e8dccd;
-  --color-slate-900: #fffdf9;
-  --color-slate-950: #f7f0e6;
-  --color-indigo-400: #8b5e3c;
-  --color-indigo-500: #6f4e37;
-  --color-indigo-600: #583d2a;
-  --color-indigo-700: #432f20;
-  --color-violet-500: #4b3425;
-  --sombra-cartao: 0 1px 2px rgb(43 31 23 / 0.06), 0 10px 28px -14px rgb(43 31 23 / 0.18);
-  --brilho-fundo: rgb(111 78 55 / 0.12);
+
+  --fundo: #faf8f4;
+  --superficie: #ffffff;
+  --superficie-2: #f3efe8;
+  --superficie-3: #eae4da;
+
+  --borda: #e5dfd4;
+  --borda-forte: #cdc5b6;
+
+  --texto: #191613;
+  --texto-suave: #4c463d;
+  --texto-fraco: #837b6e;
+
+  --destaque: #9a4f23;
+  --destaque-forte: #7d3f1b;
+  --destaque-contraste: #ffffff;
+  --destaque-suave: #f4e7dd;
+  --destaque-anel: rgb(154 79 35 / 0.3);
+
+  --perigo: #a32c22;
+  --perigo-suave: #f7e4e2;
+  --alerta: #8a6310;
+  --sucesso: #2e6b41;
+
+  --sombra-flutuante: 0 18px 44px -20px rgb(25 22 19 / 0.4);
 }
 
 :root[data-theme='escuro'] {
-  /* Paleta da spec: slate-950, slate-900 e indigo-500 (valores padrão do Tailwind). */
   color-scheme: dark;
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
-  --color-slate-950: #020617;
-  --color-indigo-400: #818cf8;
-  --color-indigo-500: #6366f1;
-  --color-indigo-600: #4f46e5;
-  --color-indigo-700: #4338ca;
-  --color-violet-500: #8b5cf6;
-  --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 34px -18px rgb(0 0 0 / 0.7);
-  --brilho-fundo: rgb(99 102 241 / 0.14);
+
+  --fundo: #121212;
+  --superficie: #191919;
+  --superficie-2: #232323;
+  --superficie-3: #2d2d2d;
+
+  --borda: #2a2a2a;
+  --borda-forte: #3d3d3d;
+
+  --texto: #f2efe9;
+  --texto-suave: #bdb8ae;
+  --texto-fraco: #8a837a;
+
+  --destaque: #d08a4f;
+  --destaque-forte: #e09d63;
+  --destaque-contraste: #171310;
+  --destaque-suave: #2b2118;
+  --destaque-anel: rgb(208 138 79 / 0.35);
+
+  --perigo: #e0695c;
+  --perigo-suave: #2e1b19;
+  --alerta: #d8a23c;
+  --sucesso: #5aa972;
+
+  --sombra-flutuante: 0 18px 44px -20px rgb(0 0 0 / 0.75);
 }
 
+/* --------------------------------------------------------------------------
+   2. Tokens
+   -------------------------------------------------------------------------- */
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
+  --color-superficie-3: var(--superficie-3);
+  --color-borda: var(--borda);
+  --color-borda-forte: var(--borda-forte);
+  --color-texto: var(--texto);
+  --color-texto-suave: var(--texto-suave);
+  --color-texto-fraco: var(--texto-fraco);
+  --color-destaque: var(--destaque);
+  --color-destaque-forte: var(--destaque-forte);
+  --color-destaque-suave: var(--destaque-suave);
+  --color-perigo: var(--perigo);
+  --color-alerta: var(--alerta);
+  --color-sucesso: var(--sucesso);
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+/* Ponte para as classes slate/indigo ainda presentes em alguns componentes. */
+@theme inline {
+  --color-slate-50: var(--texto);
+  --color-slate-100: var(--texto);
+  --color-slate-200: var(--texto-suave);
+  --color-slate-300: var(--texto-suave);
+  --color-slate-400: var(--texto-fraco);
+  --color-slate-500: var(--texto-fraco);
+  --color-slate-600: var(--borda-forte);
+  --color-slate-700: var(--borda-forte);
+  --color-slate-800: var(--borda);
+  --color-slate-900: var(--superficie);
+  --color-slate-950: var(--fundo);
+  --color-indigo-400: var(--destaque);
+  --color-indigo-500: var(--destaque);
+  --color-indigo-600: var(--destaque-forte);
+  --color-violet-500: var(--destaque);
+}
+
+/* --------------------------------------------------------------------------
+   3. Base
+   -------------------------------------------------------------------------- */
+
 body {
-  @apply bg-slate-950 text-slate-200 antialiased;
-  background-image: radial-gradient(60rem 30rem at 50% -10%, var(--brilho-fundo), transparent);
-  background-attachment: fixed;
+  background-color: var(--fundo);
+  color: var(--texto-suave);
+  font-feature-settings: 'cv02', 'cv03', 'cv04';
+  -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }
 
+h1,
+h2,
+h3,
+h4 {
+  color: var(--texto);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+
+:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+::selection {
+  background: var(--destaque-suave);
+  color: var(--texto);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--borda-forte) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--borda-forte);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. Componentes
+   -------------------------------------------------------------------------- */
+
 @layer components {
+  /* ---- Superfícies ---- */
+
   .cartao {
-    @apply rounded-2xl border border-slate-800 bg-slate-900;
-    box-shadow: var(--sombra-cartao);
+    border: 1px solid var(--borda);
+    border-radius: var(--radius-lg);
+    background-color: var(--superficie);
   }
 
+  .cartao-interativo {
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .cartao-interativo:hover {
+    border-color: var(--borda-forte);
+    background-color: var(--superficie-2);
+  }
+
+  /* Cabeçalho de um cartão, separado por um filete. */
+  .cartao-cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: 1px solid var(--borda);
+    padding: 0.75rem 1rem;
+  }
+
+  .cartao-corpo {
+    padding: 1rem;
+  }
+
+  .cartao-rodape {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-top: 1px solid var(--borda);
+    padding: 0.75rem 1rem;
+  }
+
+  .divisor {
+    border-top: 1px solid var(--borda);
+  }
+
+  /* ---- Texto ---- */
+
+  .titulo-cartao {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--texto);
+  }
+
+  .titulo-secao {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--texto-fraco);
+  }
+
+  .rotulo-campo {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--texto-suave);
+  }
+
+  /* Metadados: tamanho, data, contagem. Monoespaçado para alinhar a leitura. */
+  .meta {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0;
+    color: var(--texto-fraco);
+  }
+
+  .texto-apoio {
+    font-size: 0.75rem;
+    line-height: 1.55;
+    color: var(--texto-fraco);
+  }
+
+  /* ---- Campos ---- */
+
   .campo-entrada {
-    @apply w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 transition-colors placeholder:text-slate-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none aria-invalid:border-red-400;
+    width: 100%;
+    border: 1px solid var(--borda-forte);
+    border-radius: var(--radius-md);
+    background-color: var(--superficie);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--texto);
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .campo-entrada::placeholder {
+    color: var(--texto-fraco);
+  }
+
+  .campo-entrada:focus {
+    outline: none;
+    border-color: var(--destaque);
+    box-shadow: 0 0 0 3px var(--destaque-anel);
+  }
+
+  .campo-entrada[aria-invalid='true'] {
+    border-color: var(--perigo);
+  }
+
+  .campo-entrada:disabled {
+    background-color: var(--superficie-2);
+    cursor: not-allowed;
+  }
+
+  textarea.campo-entrada {
+    line-height: 1.6;
+    resize: vertical;
+  }
+
+  .campo-busca {
+    padding-left: 2rem;
+  }
+
+  /* ---- Botões ---- */
+
+  .botao-primario,
+  .botao-secundario,
+  .botao-sutil,
+  .botao-destrutivo {
+    display: inline-flex;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4375rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    padding: 0.4375rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+
+  .botao-primario:disabled,
+  .botao-secundario:disabled,
+  .botao-sutil:disabled,
+  .botao-destrutivo:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 
   .botao-primario {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-linear-to-br from-indigo-500 to-violet-500 px-4 py-2.5 text-sm font-medium text-white shadow-md shadow-indigo-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none;
+    background-color: var(--destaque);
+    color: var(--destaque-contraste);
+  }
+
+  .botao-primario:hover:not(:disabled) {
+    background-color: var(--destaque-forte);
   }
 
   .botao-secundario {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-700 bg-transparent px-3.5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-60;
+    border-color: var(--borda-forte);
+    background-color: var(--superficie);
+    color: var(--texto-suave);
   }
 
+  .botao-secundario:hover:not(:disabled) {
+    background-color: var(--superficie-2);
+    color: var(--texto);
+  }
+
+  .botao-sutil {
+    background-color: transparent;
+    color: var(--texto-fraco);
+  }
+
+  .botao-sutil:hover:not(:disabled) {
+    background-color: var(--superficie-2);
+    color: var(--texto);
+  }
+
+  .botao-destrutivo {
+    background-color: var(--perigo);
+    color: #ffffff;
+  }
+
+  .botao-destrutivo:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+
+  .botao-icone,
   .botao-perigo {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-red-400 disabled:cursor-not-allowed disabled:opacity-60;
+    display: inline-flex;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    padding: 0.375rem;
+    color: var(--texto-fraco);
+    transition: background-color 120ms ease, color 120ms ease;
   }
 
-  /* Título de seção dentro de um cartão, com um filete de destaque à esquerda. */
-  .titulo-secao {
-    @apply mb-4 flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-100;
+  .botao-icone:hover:not(:disabled) {
+    background-color: var(--superficie-2);
+    color: var(--texto);
   }
+
+  .botao-perigo:hover:not(:disabled) {
+    background-color: var(--perigo-suave);
+    color: var(--perigo);
+  }
+
+  .botao-icone:disabled,
+  .botao-perigo:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  /* ---- Abas sublinhadas ---- */
+
+  .barra-abas {
+    display: flex;
+    max-width: 100%;
+    gap: 1.25rem;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--borda);
+  }
+
+  .aba {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    cursor: pointer;
+    align-items: center;
+    gap: 0.4375rem;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    padding: 0 0 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--texto-fraco);
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+
+  .aba:hover {
+    color: var(--texto);
+  }
+
+  .aba-ativa {
+    border-bottom-color: var(--destaque);
+    color: var(--texto);
+  }
+
+  /* Abas menores, dentro de um cartão. */
+  .aba-interna {
+    display: inline-flex;
+    flex: 1 1 0;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-bottom: 2px solid transparent;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--texto-fraco);
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+
+  .aba-interna:hover {
+    color: var(--texto);
+  }
+
+  .aba-interna-ativa {
+    border-bottom-color: var(--destaque);
+    color: var(--texto);
+  }
+
+  /* ---- Pastilhas de filtro ---- */
+
+  .chip {
+    display: inline-flex;
+    cursor: pointer;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid var(--borda);
+    border-radius: 9999px;
+    padding: 0.1875rem 0.625rem;
+    font-size: 0.75rem;
+    color: var(--texto-fraco);
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+  }
+
+  .chip:hover {
+    border-color: var(--borda-forte);
+    color: var(--texto);
+  }
+
+  .chip-ativo {
+    border-color: var(--destaque);
+    background-color: var(--destaque-suave);
+    color: var(--texto);
+  }
+
+  /* ---- Linhas de lista ---- */
+
+  .linha {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.625rem;
+    border-radius: var(--radius-md);
+    padding: 0.4375rem 0.625rem;
+    text-align: left;
+    font-size: 0.875rem;
+    color: var(--texto-suave);
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .linha:hover {
+    background-color: var(--superficie-2);
+    color: var(--texto);
+  }
+
+  .linha-ativa {
+    background-color: var(--destaque-suave);
+    color: var(--texto);
+    font-weight: 500;
+  }
+
+  .linha-clicavel {
+    cursor: pointer;
+  }
+
+  /* ---- Opção selecionável (ferramentas, arquivos) ---- */
+
+  .opcao {
+    display: flex;
+    cursor: pointer;
+    align-items: flex-start;
+    gap: 0.5rem;
+    border: 1px solid var(--borda);
+    border-radius: var(--radius-md);
+    padding: 0.5rem 0.625rem;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .opcao:hover {
+    border-color: var(--borda-forte);
+  }
+
+  .opcao:has(input:checked) {
+    border-color: var(--destaque);
+    background-color: var(--destaque-suave);
+  }
+
+  .opcao input[type='checkbox'] {
+    margin-top: 0.1875rem;
+    accent-color: var(--destaque);
+  }
+
+  /* ---- Selos ---- */
+
+  .selo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: 1px solid var(--borda);
+    border-radius: var(--radius-sm);
+    padding: 0.0625rem 0.375rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    color: var(--texto-fraco);
+  }
+
+  .selo-destaque {
+    border-color: var(--destaque);
+    color: var(--destaque);
+  }
+
+  .selo-alerta {
+    border-color: var(--alerta);
+    color: var(--alerta);
+  }
+
+  /* ---- Diversos ---- */
+
+  .estado-vazio {
+    border: 1px dashed var(--borda-forte);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem 1.25rem;
+  }
+
+  .barra-progresso {
+    height: 0.25rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--superficie-3);
+  }
+
+  .barra-progresso > div {
+    height: 100%;
+    background-color: var(--destaque);
+    transition: width 200ms ease;
+  }
+
+  /* Área que aceita arquivo arrastado. */
+  .area-solta {
+    border: 1px dashed var(--borda-forte);
+    border-radius: var(--radius-lg);
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .area-solta-ativa {
+    border-color: var(--destaque);
+    background-color: var(--destaque-suave);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Markdown
+   -------------------------------------------------------------------------- */
+
+.prose {
+  --tw-prose-body: var(--texto-suave);
+  --tw-prose-headings: var(--texto);
+  --tw-prose-bold: var(--texto);
+  --tw-prose-links: var(--destaque);
+  --tw-prose-code: var(--texto);
+  --tw-prose-quotes: var(--texto-suave);
+  --tw-prose-quote-borders: var(--borda-forte);
+  --tw-prose-bullets: var(--borda-forte);
+  --tw-prose-counters: var(--texto-fraco);
+  --tw-prose-hr: var(--borda);
+  --tw-prose-th-borders: var(--borda-forte);
+  --tw-prose-td-borders: var(--borda);
+  --tw-prose-pre-bg: var(--superficie-2);
+  --tw-prose-pre-code: var(--texto);
+}
+
+.prose :where(code):not(:where(pre code)) {
+  background-color: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--radius-sm);
+  padding: 0.0625rem 0.3125rem;
+  font-weight: 500;
+}
+
+.prose :where(code):not(:where(pre code))::before,
+.prose :where(code):not(:where(pre code))::after {
+  content: '';
+}
+
+.prose :where(pre) {
+  border: 1px solid var(--borda);
+  border-radius: var(--radius-md);
+}
+
+.prose :where(table) {
+  font-size: 0.875rem;
 }

@@ -1,15 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Coffee, Folder, LoaderCircle, RefreshCw, Sparkles, Wrench } from 'lucide-react';
-import { ToastContainer } from 'react-toastify';
+import { Code2, Folder, LoaderCircle, RefreshCw, Sparkles, Wrench } from 'lucide-react';
+import LayoutApp from '@/app/componentes/LayoutApp';
+import { executarAcao } from '@/biblioteca/executarAcao';
 import { listarDiretorio, listarFerramentas, listarProjetos } from './actions';
 import AbaDiretorio from './componentes/AbaDiretorio';
 import AbaFerramentas from './componentes/AbaFerramentas';
 import AbaProducao from './componentes/AbaProducao';
-import { ProvedorConfirmacao } from './componentes/ProvedorConfirmacao';
-import { ProvedorTema, SeletorTema, useTema } from './componentes/ProvedorTema';
-import { executarAcao } from './executarAcao';
 
 const ABAS = [
   { id: 'diretorio', rotulo: 'Diretório', Icone: Folder },
@@ -19,16 +17,16 @@ const ABAS = [
 
 export default function PaginaDesenvolvimento() {
   return (
-    <ProvedorTema>
-      <ProvedorConfirmacao>
-        <PaginaConteudo />
-      </ProvedorConfirmacao>
-    </ProvedorTema>
+    <LayoutApp
+      titulo="Desenvolvimento"
+      subtitulo="Arquivos de referência, tecnologias e specs geradas com IA."
+    >
+      <ConteudoDesenvolvimento />
+    </LayoutApp>
   );
 }
 
-function PaginaConteudo() {
-  const { temaEfetivo } = useTema();
+function ConteudoDesenvolvimento() {
   const [abaAtiva, definirAbaAtiva] = useState(ABAS[0].id);
   const [ferramentas, definirFerramentas] = useState([]);
   const [projetos, definirProjetos] = useState([]);
@@ -62,23 +60,9 @@ function PaginaConteudo() {
   }, [carregarDados]);
 
   return (
-    <div className="relative mx-auto min-h-screen max-w-[90rem] px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/30">
-            <Coffee className="size-6" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-medium tracking-wider text-indigo-400 uppercase">Dashboard pessoal</p>
-            <h1 className="text-2xl font-semibold text-slate-50">Desenvolvimento</h1>
-            <p className="mt-0.5 text-sm text-slate-400">Arquivos de referência, tecnologias e specs geradas com IA.</p>
-          </div>
-        </div>
-        <SeletorTema />
-      </header>
-
-      <nav aria-label="Seções do módulo" className="mb-8 max-w-full">
-        <div role="tablist" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 p-1.5">
+    <>
+      <nav aria-label="Seções do módulo" className="mb-5 max-w-full">
+        <div role="tablist" className="barra-abas">
           {ABAS.map(({ id, rotulo, Icone }) => {
             const ativa = abaAtiva === id;
             return (
@@ -90,11 +74,7 @@ function PaginaConteudo() {
                 aria-selected={ativa}
                 aria-controls={`painel-${id}`}
                 onClick={() => definirAbaAtiva(id)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-all ${
-                  ativa
-                    ? 'bg-indigo-500 text-white shadow-md shadow-indigo-500/25'
-                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
-                }`}
+                className={`aba ${ativa ? 'aba-ativa' : ''}`}
               >
                 <Icone className="size-4" aria-hidden="true" />
                 {rotulo}
@@ -150,8 +130,6 @@ function PaginaConteudo() {
           </section>
         </>
       )}
-
-      <ToastContainer position="bottom-right" theme={temaEfetivo === 'escuro' ? 'dark' : 'light'} autoClose={5000} />
-    </div>
+    </>
   );
 }

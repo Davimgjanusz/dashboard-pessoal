@@ -1,50 +1,45 @@
 'use client';
 
 import { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
+import Modal from '@/app/componentes/Modal';
+import { useConfirmacao } from '@/app/componentes/ProvedorConfirmacao';
+import { executarAcao } from '@/biblioteca/executarAcao';
 import { atualizarProjeto, cadastrarProjeto, excluirProjeto } from '../actions';
 import { STATUS_PROJETO, obterRotulo } from '../constantes';
 import { chaveDeId } from '../diretorioUtils';
-import { executarAcao } from '../executarAcao';
 import FormularioProjeto from './FormularioProjeto';
-import { useConfirmacao } from './ProvedorConfirmacao';
 
-// Fica fora do formulário de geração: o FormularioProjeto é um <form> próprio.
-export default function GerenciadorProjetos({
-  projetos,
-  definirProjetos,
-  projetoSelecionadoId,
-  aoSelecionar,
-  erro,
-}) {
+const ID_FORMULARIO = 'formulario-projeto';
+
+// Barra compacta: escolher o projeto e administrar a lista. O formulário abre
+// em janela, para não empurrar o restante do conteúdo para baixo.
+export default function GerenciadorProjetos({ projetos, definirProjetos, projetoSelecionadoId, aoSelecionar, erro }) {
   const [modo, definirModo] = useState(null); // null | 'criar' | 'editar'
+  const [enviando, definirEnviando] = useState(false);
   const confirmar = useConfirmacao();
+
   const projetoSelecionado =
     projetos.find((projeto) => chaveDeId(projeto.id) === chaveDeId(projetoSelecionadoId)) ?? null;
 
-  async function aoCriar(dados) {
-    const resultado = await executarAcao(cadastrarProjeto, dados);
+  async function salvar(dados) {
+    const resultado =
+      modo === 'criar'
+        ? await executarAcao(cadastrarProjeto, dados)
+        : await executarAcao(atualizarProjeto, projetoSelecionado.id, dados);
     if (!resultado.sucesso) return;
 
-    definirProjetos((atuais) => [resultado.dados, ...atuais]);
-    aoSelecionar(resultado.dados.id);
+    definirProjetos((atuais) => {
+      const semAnterior = atuais.filter((p) => chaveDeId(p.id) !== chaveDeId(resultado.dados.id));
+      return modo === 'criar' ? [resultado.dados, ...semAnterior] : atuais.map((p) => (chaveDeId(p.id) === chaveDeId(resultado.dados.id) ? resultado.dados : p));
+    });
+    if (modo === 'criar') aoSelecionar(resultado.dados.id);
     definirModo(null);
-    toast.success('Projeto criado.');
+    toast.success(modo === 'criar' ? 'Projeto criado.' : 'Projeto atualizado.');
   }
 
-  async function aoEditar(dados) {
-    const resultado = await executarAcao(atualizarProjeto, projetoSelecionado.id, dados);
-    if (!resultado.sucesso) return;
-
-    definirProjetos((atuais) =>
-      atuais.map((projeto) => (chaveDeId(projeto.id) === chaveDeId(resultado.dados.id) ? resultado.dados : projeto)),
-    );
-    definirModo(null);
-    toast.success('Projeto atualizado.');
-  }
-
-  async function aoExcluir() {
+  async function excluir() {
     const confirmou = await confirmar({
       titulo: 'Excluir projeto?',
       mensagem: `O projeto "${projetoSelecionado.nome}" será excluído, junto com as specs geradas para ele. Essa ação não pode ser desfeita.`,
@@ -56,89 +51,88 @@ export default function GerenciadorProjetos({
     const resultado = await executarAcao(excluirProjeto, projetoSelecionado.id);
     if (!resultado.sucesso) return;
 
-    definirProjetos((atuais) =>
-      atuais.filter((projeto) => chaveDeId(projeto.id) !== chaveDeId(projetoSelecionado.id)),
-    );
+    definirProjetos((atuais) => atuais.filter((p) => chaveDeId(p.id) !== chaveDeId(projetoSelecionado.id)));
     aoSelecionar('');
-    definirModo(null);
     toast.success('Projeto excluído.');
   }
 
   return (
-    <div className="space-y-4">
-      {projetos.length === 0 ? (
-        <p className="text-sm text-slate-500">Nenhum projeto ainda. Crie o primeiro para começar.</p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {projetos.map((projeto) => {
-            const selecionado = chaveDeId(projeto.id) === chaveDeId(projetoSelecionadoId);
-            return (
-              <button
-                key={projeto.id}
-                type="button"
-                aria-pressed={selecionado}
-                onClick={() => aoSelecionar(projeto.id)}
-                className={`cursor-pointer rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                  selecionado
-                    ? 'border-indigo-500 bg-indigo-500/15 text-slate-50'
-                    : 'border-slate-800 text-slate-300 hover:bg-slate-800'
-                }`}
-              >
-                <span className="block font-medium wrap-anywhere">{projeto.nome}</span>
-                <span className="block text-xs text-slate-500">{obterRotulo(STATUS_PROJETO, projeto.status)}</span>
-              </button>
-            );
-          })}
+    <>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1 sm:max-w-sm">
+          <label htmlFor="seletor-projeto" className="rotulo-campo">
+            Projeto
+          </label>
+          <select
+            id="seletor-projeto"
+            className="campo-entrada"
+            value={chaveDeId(projetoSelecionadoId)}
+            aria-invalid={Boolean(erro)}
+            onChange={(evento) => aoSelecionar(evento.target.value)}
+          >
+            <option value="">
+              {projetos.length === 0 ? 'Nenhum projeto cadastrado' : 'Selecione um projeto…'}
+            </option>
+            {projetos.map((projeto) => (
+              <option key={projeto.id} value={chaveDeId(projeto.id)}>
+                {projeto.nome} — {obterRotulo(STATUS_PROJETO, projeto.status)}
+              </option>
+            ))}
+          </select>
         </div>
-      )}
 
-      {erro && (
-        <p role="alert" className="text-xs text-red-400">
-          {erro}
-        </p>
-      )}
+        <div className="flex items-center gap-1.5 pb-0.5">
+          <button type="button" className="botao-secundario" onClick={() => definirModo('criar')}>
+            <Plus className="size-3.5" aria-hidden="true" />
+            Novo
+          </button>
+          {projetoSelecionado && (
+            <>
+              <button type="button" className="botao-icone" aria-label={`Editar ${projetoSelecionado.nome}`} onClick={() => definirModo('editar')}>
+                <Pencil className="size-4" aria-hidden="true" />
+              </button>
+              <button type="button" className="botao-perigo" aria-label={`Excluir ${projetoSelecionado.nome}`} onClick={excluir}>
+                <Trash2 className="size-4" aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="botao-secundario" onClick={() => definirModo('criar')}>
-          <Plus className="size-4" aria-hidden="true" />
-          Novo projeto
-        </button>
-        {projetoSelecionado && (
-          <>
-            <button type="button" className="botao-secundario" onClick={() => definirModo('editar')}>
-              <Pencil className="size-4" aria-hidden="true" />
-              Editar
-            </button>
-            <button
-              type="button"
-              className="botao-perigo"
-              aria-label={`Excluir ${projetoSelecionado.nome}`}
-              onClick={aoExcluir}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-            </button>
-          </>
+        {projetoSelecionado?.descricao && (
+          <p className="w-full text-sm text-texto-fraco">{projetoSelecionado.descricao}</p>
+        )}
+        {erro && (
+          <p role="alert" className="w-full text-xs text-perigo">
+            {erro}
+          </p>
         )}
       </div>
 
-      {modo === 'criar' && (
-        <div className="rounded-lg border border-slate-800 p-4">
-          <h3 className="mb-4 text-sm font-semibold text-slate-200">Novo projeto</h3>
-          <FormularioProjeto aoSalvar={aoCriar} aoCancelar={() => definirModo(null)} />
-        </div>
-      )}
-
-      {modo === 'editar' && projetoSelecionado && (
-        <div className="rounded-lg border border-slate-800 p-4">
-          <h3 className="mb-4 text-sm font-semibold text-slate-200">Editar projeto</h3>
+      {modo && (
+        <Modal
+          titulo={modo === 'criar' ? 'Novo projeto' : 'Editar projeto'}
+          aoFechar={() => definirModo(null)}
+          rodape={
+            <>
+              <button type="button" className="botao-secundario" onClick={() => definirModo(null)}>
+                Cancelar
+              </button>
+              <button type="submit" form={ID_FORMULARIO} className="botao-primario" disabled={enviando}>
+                {enviando && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                Salvar
+              </button>
+            </>
+          }
+        >
           <FormularioProjeto
-            key={projetoSelecionado.id}
-            projeto={projetoSelecionado}
-            aoSalvar={aoEditar}
-            aoCancelar={() => definirModo(null)}
+            key={modo === 'editar' ? projetoSelecionado.id : 'novo'}
+            idFormulario={ID_FORMULARIO}
+            projeto={modo === 'editar' ? projetoSelecionado : null}
+            aoSalvar={salvar}
+            aoMudarEnvio={definirEnviando}
           />
-        </div>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

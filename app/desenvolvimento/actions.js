@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { obterClienteSupabase } from '@/biblioteca/clienteSupabase';
 import { ErroAmigavel } from '@/biblioteca/ErroAmigavel';
+import { LIMITE_BYTES_ZIP, ehArquivoZip } from '@/biblioteca/arquivos';
+import { lerPacoteZip } from '@/biblioteca/pacoteZip';
 import {
   EXTENSOES_ACEITAS,
   LIMITE_BYTES_ARQUIVO,
@@ -36,94 +38,16 @@ const TEMPO_LIMITE_GEMINI_MS = 120000;
 /* Funções auxiliares                                                          */
 /* -------------------------------------------------------------------------- */
 
-const MENSAGENS_ERRO_BANCO = {
-  42501: 'O Supabase negou o acesso. Verifique as políticas de RLS da tabela para a chave anon.',
-  PGRST116: 'Registro não encontrado ou sem permissão para alterá-lo.',
-  PGRST204: 'Uma coluna esperada não existe na tabela. Confira a estrutura no Supabase.',
-  PGRST205: 'Uma tabela esperada não foi encontrada no Supabase. Rode a migração SQL em supabase/migracoes.',
-  '42P01': 'Uma tabela esperada não foi encontrada no Supabase. Rode a migração SQL em supabase/migracoes.',
-  42703: 'Uma coluna esperada não existe na tabela. Confira a estrutura no Supabase.',
-  23502: 'O banco exige um campo que ficou vazio. Preencha todos os campos e tente novamente.',
-  23503: 'Este registro está ligado a outro que não existe ou que ainda o utiliza.',
-  23505: 'Já existe um registro igual a este.',
-  23514: 'O banco recusou um dos valores. Confira se os status em constantes.js são os permitidos pela tabela.',
-  '22P02': 'Um dos valores enviados tem formato incompatível com a coluna do banco.',
-};
+// Auxiliares compartilhados entre os módulos (tradução de erro, validação, empacotamento).
+import {
+  exigirDados,
+  exigirExclusao,
+  exigirSucessoArmazenamento,
+  protegerAcao,
+  textoOuNulo,
+  validar,
+} from '@/biblioteca/acoesSupabase';
 
-function traduzirErroBanco(erro) {
-  const mensagemConhecida = MENSAGENS_ERRO_BANCO[erro.code];
-  if (mensagemConhecida) return mensagemConhecida;
-
-  const mensagemOriginal = erro.message ?? '';
-  if (mensagemOriginal.includes('fetch failed')) {
-    return 'Não foi possível conectar ao Supabase. Confira a URL e a sua conexão.';
-  }
-  if (mensagemOriginal.includes('API key')) {
-    return 'A chave do Supabase é inválida. Confira NEXT_PUBLIC_SUPABASE_ANON_KEY.';
-  }
-  if (mensagemOriginal.includes('Bucket not found')) {
-    return `O bucket "${NOME_BUCKET_ARMAZENAMENTO}" não existe no Supabase Storage. Rode a migração SQL em supabase/migracoes.`;
-  }
-  if (mensagemOriginal.includes('maximum allowed size') || mensagemOriginal.includes('Payload too large')) {
-    return 'O arquivo é maior que o limite de upload do seu plano no Supabase Storage.';
-  }
-  if (mensagemOriginal.includes('row-level security')) {
-    return 'O Supabase negou o acesso ao armazenamento. Verifique as políticas de RLS do bucket para a chave anon.';
-  }
-  return 'O banco de dados não conseguiu concluir a operação.';
-}
-
-// Transforma o erro do banco em exceção amigável; devolve os dados quando não há erro.
-function exigirDados({ data: dados, error: erro }) {
-  if (erro) {
-    console.error('Erro do Supabase:', erro);
-    throw new ErroAmigavel(traduzirErroBanco(erro));
-  }
-  return dados;
-}
-
-function exigirSucessoArmazenamento(erro) {
-  if (erro) {
-    console.error('Erro do Supabase Storage:', erro);
-    throw new ErroAmigavel(traduzirErroBanco(erro));
-  }
-}
-
-// Sem política de RLS, um DELETE não dá erro: apenas não remove nada.
-function exigirExclusao(resposta) {
-  const linhasExcluidas = exigirDados(resposta);
-  if (linhasExcluidas.length === 0) {
-    throw new ErroAmigavel(
-      'Nada foi excluído. O registro não existe mais ou a política de RLS impede a exclusão.',
-    );
-  }
-}
-
-function validar(esquema, dados) {
-  const resultado = esquema.safeParse(dados);
-  if (!resultado.success) {
-    throw new ErroAmigavel(resultado.error.issues[0].message);
-  }
-  return resultado.data;
-}
-
-// Toda ação devolve { sucesso, dados } ou { sucesso, erro }, para que a mensagem
-// amigável chegue à interface (o Next oculta erros lançados em produção).
-async function protegerAcao(mensagemPadrao, operacao) {
-  try {
-    return { sucesso: true, dados: await operacao() };
-  } catch (erro) {
-    if (erro instanceof ErroAmigavel) {
-      return { sucesso: false, erro: erro.message };
-    }
-    console.error(mensagemPadrao, erro);
-    return { sucesso: false, erro: mensagemPadrao };
-  }
-}
-
-function textoOuNulo(texto) {
-  return texto === '' ? null : texto;
-}
 
 function armazenamento() {
   return obterClienteSupabase().storage.from(NOME_BUCKET_ARMAZENAMENTO);
@@ -374,6 +298,117 @@ export async function excluirPasta(idRecebido) {
       await supabase.from('diretorio_pastas').delete().in('id', idsPastas).select('id'),
     );
     return null;
+  });
+}
+
+// Grava um arquivo no Storage e registra a linha. Se o registro falhar, remove o
+// binário para não deixar objeto órfão no bucket.
+async function gravarArquivo({ pasta_id, nome, mime, bytes }) {
+  const caminhoStorage = randomUUID();
+  const { error: erroEnvio } = await armazenamento().upload(caminhoStorage, bytes, {
+    contentType: mime,
+    upsert: false,
+  });
+  exigirSucessoArmazenamento(erroEnvio);
+
+  const { data, error } = await obterClienteSupabase()
+    .from('diretorio_arquivos')
+    .insert({
+      pasta_id,
+      nome,
+      tipo_mime: mime,
+      tamanho_bytes: bytes.length ?? bytes.size,
+      caminho_storage: caminhoStorage,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    await armazenamento().remove([caminhoStorage]);
+    exigirDados({ data, error });
+  }
+  return data;
+}
+
+// Importa um .zip: recria as pastas internas e grava os arquivos aceitos.
+export async function importarZip(formulario) {
+  return protegerAcao('Não foi possível importar o arquivo .zip.', async () => {
+    const pacote = formulario.get('arquivo');
+    if (!(pacote instanceof File) || pacote.size === 0) {
+      throw new ErroAmigavel('Selecione um arquivo .zip para importar.');
+    }
+    if (!ehArquivoZip(pacote.name)) {
+      throw new ErroAmigavel('O arquivo selecionado não é um .zip.');
+    }
+    if (pacote.size > LIMITE_BYTES_ZIP) {
+      throw new ErroAmigavel(
+        `O pacote tem ${formatarTamanho(pacote.size)}. O limite é ${formatarTamanho(LIMITE_BYTES_ZIP)}.`,
+      );
+    }
+
+    const pastaRecebida = formulario.get('pasta_id');
+    const pastaDestinoId = pastaRecebida ? validar(esquemaId, pastaRecebida) : null;
+
+    const { aceitos, ignorados } = lerPacoteZip(await pacote.arrayBuffer());
+    const supabase = obterClienteSupabase();
+
+    // Pastas que já existem são reaproveitadas, em vez de duplicadas.
+    const pastasExistentes = exigirDados(await supabase.from('diretorio_pastas').select('id, nome, pasta_pai_id'));
+    const porCaminho = new Map();
+    let pastasCriadas = 0;
+
+    async function garantirPasta(partes) {
+      let paiId = pastaDestinoId;
+      let caminho = '';
+
+      for (const nomePasta of partes) {
+        caminho = `${caminho}/${nomePasta}`;
+        if (porCaminho.has(caminho)) {
+          paiId = porCaminho.get(caminho);
+          continue;
+        }
+
+        const existente = pastasExistentes.find(
+          (pasta) => pasta.nome === nomePasta && String(pasta.pasta_pai_id ?? '') === String(paiId ?? ''),
+        );
+        if (existente) {
+          paiId = existente.id;
+        } else {
+          const criada = exigirDados(
+            await supabase
+              .from('diretorio_pastas')
+              .insert({ nome: nomePasta, pasta_pai_id: paiId })
+              .select('id, nome, pasta_pai_id')
+              .single(),
+          );
+          pastasExistentes.push(criada);
+          pastasCriadas += 1;
+          paiId = criada.id;
+        }
+        porCaminho.set(caminho, paiId);
+      }
+      return paiId;
+    }
+
+    // As pastas são criadas em sequência (uma depende da outra); os arquivos vão
+    // em pequenos lotes, para não abrir centenas de conexões de uma vez.
+    const comPasta = [];
+    for (const item of aceitos) {
+      comPasta.push({ item, pastaId: await garantirPasta(item.pastas) });
+    }
+
+    let importados = 0;
+    for (let i = 0; i < comPasta.length; i += 5) {
+      const lote = comPasta.slice(i, i + 5);
+      await Promise.all(
+        lote.map(async ({ item, pastaId }) => {
+          await gravarArquivo({ pasta_id: pastaId, nome: item.nome, mime: item.tipo.mime, bytes: item.bytes });
+          importados += 1;
+        }),
+      );
+    }
+
+    return { importados, ignorados: ignorados.length, pastasCriadas, detalhesIgnorados: ignorados.slice(0, 10) };
   });
 }
 

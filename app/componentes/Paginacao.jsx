@@ -22,7 +22,6 @@ export function usePaginacao(itens, tamanho = TAMANHO_PAGINA) {
   };
 }
 
-// Barra com "Anterior", "Próxima" e o intervalo mostrado (ex.: 1–5 de 12).
 export default function Paginacao({ nomeLista, paginaAtual, totalPaginas, inicio, total, tamanho = TAMANHO_PAGINA, irPara }) {
   if (total === 0) return null;
 
@@ -30,8 +29,8 @@ export default function Paginacao({ nomeLista, paginaAtual, totalPaginas, inicio
   const ultimo = Math.min(inicio + tamanho, total);
 
   return (
-    <nav aria-label={`Paginação de ${nomeLista}`} className="mt-3 flex items-center justify-between gap-2 text-xs text-slate-500">
-      <span aria-live="polite">
+    <nav aria-label={`Paginação de ${nomeLista}`} className="flex items-center justify-between gap-2 border-t border-borda pt-2">
+      <span className="meta" aria-live="polite">
         {primeiro}–{ultimo} de {total}
       </span>
       {totalPaginas > 1 && (
@@ -41,21 +40,21 @@ export default function Paginacao({ nomeLista, paginaAtual, totalPaginas, inicio
             aria-label={`Página anterior de ${nomeLista}`}
             disabled={paginaAtual === 1}
             onClick={() => irPara(paginaAtual - 1)}
-            className="botao-perigo p-1.5"
+            className="botao-icone"
           >
-            <ChevronLeft className="size-4" aria-hidden="true" />
+            <ChevronLeft className="size-3.5" aria-hidden="true" />
           </button>
-          <span className="min-w-14 text-center text-slate-400">
-            {paginaAtual} / {totalPaginas}
+          <span className="meta min-w-10 text-center">
+            {paginaAtual}/{totalPaginas}
           </span>
           <button
             type="button"
             aria-label={`Próxima página de ${nomeLista}`}
             disabled={paginaAtual === totalPaginas}
             onClick={() => irPara(paginaAtual + 1)}
-            className="botao-perigo p-1.5"
+            className="botao-icone"
           >
-            <ChevronRight className="size-4" aria-hidden="true" />
+            <ChevronRight className="size-3.5" aria-hidden="true" />
           </button>
         </div>
       )}

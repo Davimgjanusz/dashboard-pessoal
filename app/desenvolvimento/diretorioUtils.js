@@ -30,10 +30,5 @@ export function ordenarPorNome(a, b) {
   return a.nome.localeCompare(b.nome, 'pt-BR');
 }
 
-// Remove acentos e diferenças de maiúsculas para comparar textos em buscas.
-export function normalizarTexto(texto) {
-  return texto
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
+// Reaproveitada da biblioteca compartilhada, para a busca funcionar igual nos dois módulos.
+export { normalizarTexto } from '@/biblioteca/arquivos';
