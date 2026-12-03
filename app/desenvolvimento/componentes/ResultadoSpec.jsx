@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download, LoaderCircle, Save, Undo2, X } from 'lucide-react';
+import { Check, Copy, Download, ImagePlus, LoaderCircle, Save, Undo2, X } from 'lucide-react';
 import { toast } from 'react-toastify';
+import SeletorImagemMarkdown from '@/app/componentes/SeletorImagemMarkdown';
 import VisualizadorMarkdown from '@/app/componentes/VisualizadorMarkdown';
+import { inserirNoCursor } from '@/biblioteca/textoNoCursor';
 import { useConfirmacao } from '@/app/componentes/ProvedorConfirmacao';
 import { executarAcao } from '@/biblioteca/executarAcao';
 import { atualizarConteudoSpec } from '../actions';
@@ -39,6 +41,8 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
   const [salvando, definirSalvando] = useState(false);
   const [copiou, definirCopiou] = useState(false);
   const temporizadorCopia = useRef(null);
+  const campoConteudo = useRef(null);
+  const [seletorAberto, definirSeletorAberto] = useState(false);
   const alterado = rascunho !== spec.conteudo;
 
   useEffect(() => {
@@ -148,6 +152,10 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
                 )}
                 Salvar
               </button>
+              <button type="button" className="botao-secundario" onClick={() => definirSeletorAberto(true)}>
+                <ImagePlus className="size-3.5" aria-hidden="true" />
+                Imagem
+              </button>
               <button type="button" className="botao-secundario" onClick={descartar} disabled={!alterado}>
                 <Undo2 className="size-3.5" aria-hidden="true" />
                 Descartar
@@ -179,6 +187,7 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
             </label>
             <textarea
               id="editor-spec"
+              ref={campoConteudo}
               rows={26}
               className="campo-entrada font-mono text-xs"
               value={rascunho}
@@ -192,6 +201,15 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
           <VisualizadorMarkdown conteudo={rascunho} />
         )}
       </div>
+
+      {seletorAberto && (
+        <SeletorImagemMarkdown
+          aoInserir={(marcacao) =>
+            definirRascunho((atual) => inserirNoCursor(campoConteudo.current, marcacao, atual))
+          }
+          aoFechar={() => definirSeletorAberto(false)}
+        />
+      )}
     </section>
   );
 }

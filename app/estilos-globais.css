@@ -657,3 +657,12 @@ h1 {
 .prose :where(table) {
   font-size: 0.875rem;
 }
+
+/* Imagens do Markdown: nunca estouram a coluna e ganham moldura discreta. */
+.prose :where(img) {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--borda);
+  border-radius: var(--radius-md);
+  background-color: var(--superficie-2);
+}

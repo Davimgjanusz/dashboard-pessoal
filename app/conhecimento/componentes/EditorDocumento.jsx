@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Download, LoaderCircle, Save, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, ImagePlus, LoaderCircle, Save, Trash2, X } from 'lucide-react';
 import { toast } from 'react-toastify';
+import SeletorImagemMarkdown from '@/app/componentes/SeletorImagemMarkdown';
 import VisualizadorMarkdown from '@/app/componentes/VisualizadorMarkdown';
+import { inserirNoCursor, marcacaoDeImagem } from '@/biblioteca/textoNoCursor';
 import { useConfirmacao } from '@/app/componentes/ProvedorConfirmacao';
 import { executarAcao } from '@/biblioteca/executarAcao';
 import { atualizarDocumento, criarDocumento, excluirDocumento } from '../actions';
@@ -30,12 +32,47 @@ function baixarMarkdown(titulo, conteudo) {
 }
 
 // Escreve um documento da matéria em Markdown. Quando `documento` é nulo, cria um novo.
-export default function EditorDocumento({ materiaId, documento, aoSalvar, aoExcluir, aoFechar, aoMudarRascunho }) {
+export default function EditorDocumento({
+  materiaId,
+  documento,
+  aoEnviarImagem,
+  aoSalvar,
+  aoExcluir,
+  aoFechar,
+  aoMudarRascunho,
+}) {
   const confirmar = useConfirmacao();
   const [modo, definirModo] = useState('editar');
   const [titulo, definirTitulo] = useState(documento?.titulo ?? '');
   const [conteudo, definirConteudo] = useState(documento?.conteudo ?? '');
   const [salvando, definirSalvando] = useState(false);
+  const [seletorAberto, definirSeletorAberto] = useState(false);
+  const [colando, definirColando] = useState(false);
+  const campoConteudo = useRef(null);
+
+  function inserirMarcacao(marcacao) {
+    definirConteudo((atual) => inserirNoCursor(campoConteudo.current, marcacao, atual));
+  }
+
+  // Envia a imagem para esta matéria e devolve o que o seletor precisa:
+  // o nome e o endereço fixo que vai dentro do Markdown.
+  async function enviarImagemNova(arquivo) {
+    if (!aoEnviarImagem) return null;
+    const criada = await aoEnviarImagem(arquivo);
+    return criada ? { nome: criada.nome, url: `/conhecimento/arquivo/${criada.id}` } : null;
+  }
+
+  // Colar um print direto no texto: a imagem é enviada e já entra como Markdown.
+  async function aoColar(evento) {
+    const arquivo = [...(evento.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
+    if (!arquivo || !aoEnviarImagem) return;
+
+    evento.preventDefault();
+    definirColando(true);
+    const criada = await enviarImagemNova(arquivo);
+    definirColando(false);
+    if (criada) inserirMarcacao(marcacaoDeImagem(criada.nome, criada.url));
+  }
 
   const alterado = titulo !== (documento?.titulo ?? '') || conteudo !== (documento?.conteudo ?? '');
 
@@ -120,6 +157,14 @@ export default function EditorDocumento({ materiaId, documento, aoSalvar, aoExcl
               </button>
             ))}
           </div>
+          <button type="button" className="botao-secundario" onClick={() => definirSeletorAberto(true)} disabled={colando}>
+            {colando ? (
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <ImagePlus className="size-3.5" aria-hidden="true" />
+            )}
+            Imagem
+          </button>
           <button type="submit" className="botao-primario" disabled={salvando}>
             {salvando ? (
               <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
@@ -165,6 +210,8 @@ export default function EditorDocumento({ materiaId, documento, aoSalvar, aoExcl
           {/* O campo fica oculto, e não desmontado, para não perder o texto ao alternar o modo. */}
           <textarea
             id="documento-conteudo"
+            ref={campoConteudo}
+            onPaste={aoColar}
             rows={18}
             hidden={modo !== 'editar'}
             className="campo-entrada font-mono text-xs"
@@ -182,6 +229,14 @@ export default function EditorDocumento({ materiaId, documento, aoSalvar, aoExcl
             ))}
         </div>
       </div>
+
+      {seletorAberto && (
+        <SeletorImagemMarkdown
+          aoEnviar={enviarImagemNova}
+          aoInserir={inserirMarcacao}
+          aoFechar={() => definirSeletorAberto(false)}
+        />
+      )}
     </form>
   );
 }

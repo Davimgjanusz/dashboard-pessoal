@@ -142,9 +142,13 @@ export default function PainelMateria({ materia }) {
 
     if (pacote) {
       toast.success(resumirImportacao({ importados: resultado.dados.importados, ignorados: resultado.dados.ignorados }));
-    } else {
-      toast.success('Arquivo importado.');
+      return null;
     }
+
+    toast.success('Arquivo importado.');
+    // Devolvido para quem precisa do registro logo em seguida, como o editor
+    // de documento ao inserir uma imagem recém-enviada.
+    return resultado.dados;
   }
 
   async function aoSoltar(evento) {
@@ -297,6 +301,7 @@ export default function PainelMateria({ materia }) {
           key={editor.documento?.id ?? 'novo'}
           materiaId={materia.id}
           documento={editor.documento}
+          aoEnviarImagem={importar}
           aoSalvar={aoSalvarDocumento}
           aoExcluir={aoExcluirDocumento}
           aoFechar={() => definirEditor(null)}
