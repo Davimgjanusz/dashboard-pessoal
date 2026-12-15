@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Download, LoaderCircle, Search, Trash2 } from 'lucide-react';
+import { Download, LoaderCircle, Pencil, Search, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useConfirmacao } from '@/app/componentes/ProvedorConfirmacao';
 import { executarAcao } from '@/biblioteca/executarAcao';
@@ -125,7 +125,7 @@ export default function HistoricoSpecs({ projetoId, versao, idAberta, aoAbrir, a
                   <button
                     type="button"
                     className="min-w-0 flex-1 cursor-pointer text-left"
-                    onClick={() => aoAbrir(spec.id)}
+                    onClick={() => aoAbrir(spec.id, 'leitura')}
                     disabled={ocupada}
                   >
                     <span className="block text-sm font-medium wrap-anywhere text-texto">{spec.titulo_spec}</span>
@@ -136,6 +136,15 @@ export default function HistoricoSpecs({ projetoId, versao, idAberta, aoAbrir, a
                     </span>
                   </button>
                   <div className="flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      className="botao-icone"
+                      aria-label={`Editar ${spec.titulo_spec}`}
+                      onClick={() => aoAbrir(spec.id, 'edicao')}
+                      disabled={ocupada}
+                    >
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                    </button>
                     <button
                       type="button"
                       className="botao-icone"

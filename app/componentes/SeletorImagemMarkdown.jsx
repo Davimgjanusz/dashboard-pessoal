@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ImagePlus, LoaderCircle, Search, Upload } from 'lucide-react';
 import { normalizarTexto } from '@/biblioteca/arquivos';
 import { executarAcao } from '@/biblioteca/executarAcao';
-import { marcacaoDeImagem } from '@/biblioteca/textoNoCursor';
 import { listarImagensDisponiveis } from '@/app/acoesImagens';
 import Modal from './Modal';
 
@@ -40,7 +39,7 @@ export default function SeletorImagemMarkdown({ aoEnviar, aoInserir, aoFechar })
   }, [imagens, busca]);
 
   function escolher({ nome, url }) {
-    aoInserir(marcacaoDeImagem(nome, url));
+    aoInserir({ nome, url });
     aoFechar();
   }
 

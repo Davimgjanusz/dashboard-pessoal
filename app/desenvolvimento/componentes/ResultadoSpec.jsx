@@ -1,21 +1,20 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download, ImagePlus, LoaderCircle, Save, Undo2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Download, LoaderCircle, Maximize2, Pencil, Save, Undo2, X } from 'lucide-react';
 import { toast } from 'react-toastify';
-import SeletorImagemMarkdown from '@/app/componentes/SeletorImagemMarkdown';
-import VisualizadorMarkdown from '@/app/componentes/VisualizadorMarkdown';
-import { inserirNoCursor } from '@/biblioteca/textoNoCursor';
+import EditorRico from '@/app/componentes/EditorRico';
+import VisualizadorRico from '@/app/componentes/VisualizadorRico';
+import BotaoPdf from '@/app/componentes/BotaoPdf';
+import LeitorTelaCheia from '@/app/componentes/LeitorTelaCheia';
 import { useConfirmacao } from '@/app/componentes/ProvedorConfirmacao';
+import { paraHtml, paraMarkdown } from '@/biblioteca/conteudoDocumento';
 import { executarAcao } from '@/biblioteca/executarAcao';
 import { atualizarConteudoSpec } from '../actions';
 import { MODELOS_GEMINI, obterRotulo } from '../constantes';
 
-const MODOS = [
-  { valor: false, rotulo: 'Visualizar' },
-  { valor: true, rotulo: 'Editar' },
-];
-
+// A spec é entregue a outro agente, então o arquivo sai sempre em Markdown,
+// mesmo quando foi editada no editor visual.
 export function baixarMarkdown(titulo, conteudo) {
   const nome = (titulo ?? '')
     .normalize('NFD')
@@ -23,7 +22,7 @@ export function baixarMarkdown(titulo, conteudo) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  const arquivo = new Blob([conteudo], { type: 'text/markdown;charset=utf-8' });
+  const arquivo = new Blob([paraMarkdown(conteudo)], { type: 'text/markdown;charset=utf-8' });
   const endereco = URL.createObjectURL(arquivo);
   const link = document.createElement('a');
   link.href = endereco;
@@ -32,18 +31,19 @@ export function baixarMarkdown(titulo, conteudo) {
   URL.revokeObjectURL(endereco);
 }
 
-// Mostra uma spec com modo de leitura e modo de edição. Quem usa o componente
-// recebe aviso (aoMudarRascunho) para proteger as alterações não salvas.
-export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudarRascunho }) {
+export default function ResultadoSpec({ spec, modo, aoEditar, aoConteudoSalvo, aoFechar, aoMudarRascunho }) {
   const confirmar = useConfirmacao();
-  const [editando, definirEditando] = useState(false);
-  const [rascunho, definirRascunho] = useState(spec.conteudo);
+  const conteudoInicial = useMemo(() => paraHtml(spec.conteudo), [spec.conteudo]);
+
+  const [rascunho, definirRascunho] = useState(conteudoInicial);
   const [salvando, definirSalvando] = useState(false);
   const [copiou, definirCopiou] = useState(false);
+  const [telaCheia, definirTelaCheia] = useState(false);
   const temporizadorCopia = useRef(null);
-  const campoConteudo = useRef(null);
-  const [seletorAberto, definirSeletorAberto] = useState(false);
-  const alterado = rascunho !== spec.conteudo;
+
+  const editando = modo === 'edicao';
+  const rotuloDoModelo = spec.modelo ? obterRotulo(MODELOS_GEMINI, spec.modelo) : 'Modelo não registrado';
+  const alterado = rascunho !== conteudoInicial;
 
   useEffect(() => {
     aoMudarRascunho?.(alterado);
@@ -74,7 +74,6 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
     if (!resultado.sucesso) return;
 
     aoConteudoSalvo(spec.id, resultado.dados.spec_gerado);
-    definirEditando(false);
     toast.success('Spec salva.');
   }
 
@@ -86,8 +85,7 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
       perigoso: true,
     });
     if (!confirmou) return;
-    definirRascunho(spec.conteudo);
-    definirEditando(false);
+    definirRascunho(conteudoInicial);
   }
 
   async function fechar() {
@@ -103,9 +101,10 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
     aoFechar?.();
   }
 
+  // Copia em Markdown: é o formato que outro agente consegue ler.
   async function copiar() {
     try {
-      await navigator.clipboard.writeText(rascunho);
+      await navigator.clipboard.writeText(paraMarkdown(rascunho));
       definirCopiou(true);
       clearTimeout(temporizadorCopia.current);
       temporizadorCopia.current = setTimeout(() => definirCopiou(false), 2000);
@@ -115,34 +114,18 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
   }
 
   return (
-    <section className="cartao" aria-label="Spec gerada">
+    <section className="cartao" aria-label={editando ? 'Editar spec' : 'Spec gerada'}>
       <div className="cartao-cabecalho">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold wrap-anywhere text-texto">{spec.titulo}</h2>
           <p className="meta mt-0.5">
-            {spec.modelo ? obterRotulo(MODELOS_GEMINI, spec.modelo) : 'Modelo não registrado'}
+            {rotuloDoModelo}
             {alterado && ' · alterações não salvas'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex rounded-md border border-borda">
-            {MODOS.map(({ valor, rotulo }) => (
-              <button
-                key={rotulo}
-                type="button"
-                aria-pressed={editando === valor}
-                onClick={() => definirEditando(valor)}
-                className={`cursor-pointer px-2.5 py-1 text-xs font-medium transition-colors first:rounded-l-md last:rounded-r-md ${
-                  editando === valor ? 'bg-destaque-suave text-texto' : 'text-texto-fraco hover:text-texto'
-                }`}
-              >
-                {rotulo}
-              </button>
-            ))}
-          </div>
-
-          {editando && (
+          {editando ? (
             <>
               <button type="button" className="botao-primario" onClick={salvar} disabled={!alterado || !spec.id || salvando}>
                 {salvando ? (
@@ -152,13 +135,21 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
                 )}
                 Salvar
               </button>
-              <button type="button" className="botao-secundario" onClick={() => definirSeletorAberto(true)}>
-                <ImagePlus className="size-3.5" aria-hidden="true" />
-                Imagem
-              </button>
               <button type="button" className="botao-secundario" onClick={descartar} disabled={!alterado}>
                 <Undo2 className="size-3.5" aria-hidden="true" />
                 Descartar
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="botao-secundario" onClick={() => definirTelaCheia(true)}>
+                <Maximize2 className="size-3.5" aria-hidden="true" />
+                Tela cheia
+              </button>
+              <BotaoPdf titulo={spec.titulo} conteudo={rascunho} subtitulo={rotuloDoModelo} />
+              <button type="button" className="botao-secundario" onClick={() => aoEditar(spec.id)}>
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Editar
               </button>
             </>
           )}
@@ -179,37 +170,32 @@ export default function ResultadoSpec({ spec, aoConteudoSalvo, aoFechar, aoMudar
         </div>
       </div>
 
-      <div className="cartao-corpo">
-        {editando ? (
-          <div className="space-y-2">
-            <label htmlFor="editor-spec" className="sr-only">
-              Conteúdo da spec em Markdown
-            </label>
-            <textarea
-              id="editor-spec"
-              ref={campoConteudo}
-              rows={26}
-              className="campo-entrada font-mono text-xs"
-              value={rascunho}
-              onChange={(evento) => definirRascunho(evento.target.value)}
-            />
-            {!spec.id && (
-              <p className="texto-apoio">Esta spec não foi salva no banco, então não é possível salvar as alterações.</p>
-            )}
-          </div>
-        ) : (
-          <VisualizadorMarkdown conteudo={rascunho} />
-        )}
-      </div>
-
-      {seletorAberto && (
-        <SeletorImagemMarkdown
-          aoInserir={(marcacao) =>
-            definirRascunho((atual) => inserirNoCursor(campoConteudo.current, marcacao, atual))
-          }
-          aoFechar={() => definirSeletorAberto(false)}
+      {telaCheia && (
+        <LeitorTelaCheia
+          titulo={spec.titulo}
+          subtitulo={rotuloDoModelo}
+          conteudo={rascunho}
+          aoEditar={editando ? undefined : () => { definirTelaCheia(false); aoEditar(spec.id); }}
+          aoFechar={() => definirTelaCheia(false)}
         />
       )}
+
+      <div className="cartao-corpo">
+        {editando ? (
+          <>
+            <EditorRico valor={rascunho} aoMudar={definirRascunho} placeholder="Conteúdo da spec…" />
+            {!spec.id && (
+              <p className="texto-apoio mt-2">Esta spec não foi salva no banco, então não é possível salvar as alterações.</p>
+            )}
+            <p className="texto-apoio mt-2">
+              Copiar e baixar continuam saindo em Markdown, para outro agente conseguir ler. Cor, fonte e tamanho não
+              sobrevivem a essa conversão.
+            </p>
+          </>
+        ) : (
+          <VisualizadorRico conteudo={rascunho} />
+        )}
+      </div>
     </section>
   );
 }

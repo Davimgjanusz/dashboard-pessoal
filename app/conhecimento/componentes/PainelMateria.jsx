@@ -1,12 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ExternalLink, FileText, LoaderCircle, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { Check, ExternalLink, FileText, LoaderCircle, Maximize2, Paperclip, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { toast } from 'react-toastify';
+import Modal from '@/app/componentes/Modal';
+import VisualizadorRico from '@/app/componentes/VisualizadorRico';
+import BotaoPdf from '@/app/componentes/BotaoPdf';
+import LeitorTelaCheia from '@/app/componentes/LeitorTelaCheia';
+import { paraHtml } from '@/biblioteca/conteudoDocumento';
 import { useConfirmacao } from '@/app/componentes/ProvedorConfirmacao';
+import { EXTENSOES_ACEITAS_COM_ZIP, LIMITE_BYTES_ZIP, ehArquivoZip } from '@/biblioteca/arquivos';
 import { executarAcao } from '@/biblioteca/executarAcao';
+import { resumirImportacao } from '@/biblioteca/pacoteZip';
 import {
   excluirArquivo,
+  excluirDocumento,
   importarArquivo,
   importarZipNaMateria,
   listarConteudoDaMateria,
@@ -14,8 +22,6 @@ import {
   obterLinkArquivo,
   renomearArquivo,
 } from '../actions';
-import { EXTENSOES_ACEITAS_COM_ZIP, LIMITE_BYTES_ZIP, ehArquivoZip } from '@/biblioteca/arquivos';
-import { resumirImportacao } from '@/biblioteca/pacoteZip';
 import {
   LIMITE_BYTES_ARQUIVO,
   TIPOS_ARQUIVO,
@@ -30,6 +36,123 @@ function formatarData(texto) {
   return new Date(texto).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
 
+// Os arquivos saíram da tela principal: ficam aqui, a um clique, para a matéria
+// mostrar o que importa, que são os documentos.
+function JanelaArquivos({ arquivos, ocupadoId, aoAbrir, aoRenomear, aoExcluir, aoImportar, aoFechar }) {
+  const [edicao, definirEdicao] = useState(null);
+  const campoArquivo = useRef(null);
+
+  return (
+    <Modal
+      titulo="Arquivos da matéria"
+      descricao="Importados para esta matéria. As imagens daqui podem ser usadas nos documentos."
+      tamanho="grande"
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <button type="button" className="botao-secundario mr-auto" onClick={() => campoArquivo.current?.click()}>
+            <Upload className="size-3.5" aria-hidden="true" />
+            Importar arquivo
+          </button>
+          <button type="button" className="botao-secundario" onClick={aoFechar}>
+            Fechar
+          </button>
+        </>
+      }
+    >
+      <input
+        ref={campoArquivo}
+        type="file"
+        accept={EXTENSOES_ACEITAS_COM_ZIP.join(',')}
+        className="sr-only"
+        onChange={(evento) => {
+          const [arquivo] = evento.target.files ?? [];
+          evento.target.value = '';
+          aoImportar(arquivo);
+        }}
+      />
+
+      {arquivos.length === 0 ? (
+        <p className="py-6 text-center text-sm text-texto-fraco">Nenhum arquivo importado nesta matéria.</p>
+      ) : (
+        <ul className="space-y-0.5">
+          {arquivos.map((arquivo) => {
+            const ocupado = chaveDeId(ocupadoId) === chaveDeId(arquivo.id);
+            const rotuloTipo = TIPOS_ARQUIVO.find(({ mime }) => mime === arquivo.tipo_mime)?.rotulo ?? arquivo.tipo_mime;
+            const editando = edicao !== null && chaveDeId(edicao.id) === chaveDeId(arquivo.id);
+
+            if (editando) {
+              return (
+                <li key={arquivo.id} className="flex items-center gap-1.5 px-2 py-1.5">
+                  <input
+                    autoFocus
+                    aria-label="Novo nome"
+                    className="campo-entrada py-1"
+                    maxLength={200}
+                    value={edicao.nome}
+                    onChange={(evento) => definirEdicao({ ...edicao, nome: evento.target.value })}
+                    onKeyDown={(evento) => {
+                      if (evento.key === 'Enter') {
+                        aoRenomear(edicao);
+                        definirEdicao(null);
+                      }
+                      if (evento.key === 'Escape') definirEdicao(null);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="botao-icone"
+                    aria-label="Salvar nome"
+                    onClick={() => {
+                      aoRenomear(edicao);
+                      definirEdicao(null);
+                    }}
+                  >
+                    <Check className="size-4" aria-hidden="true" />
+                  </button>
+                  <button type="button" className="botao-icone" aria-label="Cancelar edição" onClick={() => definirEdicao(null)}>
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            }
+
+            return (
+              <li key={arquivo.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-superficie-2">
+                <FileText className="size-4 shrink-0 text-texto-fraco" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-sm text-texto">{arquivo.nome}</span>
+                <span className="meta shrink-0">
+                  {rotuloTipo} · {formatarTamanho(Number(arquivo.tamanho_bytes))}
+                </span>
+                <button type="button" className="botao-icone" aria-label={`Abrir ${arquivo.nome}`} onClick={() => aoAbrir(arquivo)} disabled={ocupado}>
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="botao-icone"
+                  aria-label={`Renomear ${arquivo.nome}`}
+                  onClick={() => definirEdicao({ id: arquivo.id, nome: arquivo.nome })}
+                  disabled={ocupado}
+                >
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                </button>
+                <button type="button" className="botao-perigo" aria-label={`Excluir ${arquivo.nome}`} onClick={() => aoExcluir(arquivo)} disabled={ocupado}>
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <p className="texto-apoio mt-3">
+        Aceitos: {TIPOS_ARQUIVO.map(({ rotulo }) => rotulo).join(', ')} e pacotes .zip (abertos na importação). Limite de{' '}
+        {formatarTamanho(LIMITE_BYTES_ARQUIVO)} por arquivo e {formatarTamanho(LIMITE_BYTES_ZIP)} por pacote.
+      </p>
+    </Modal>
+  );
+}
+
 export default function PainelMateria({ materia }) {
   const confirmar = useConfirmacao();
   const [arquivos, definirArquivos] = useState([]);
@@ -38,11 +161,12 @@ export default function PainelMateria({ materia }) {
   const [enviando, definirEnviando] = useState(false);
   const [arrastando, definirArrastando] = useState(false);
   const [idOcupado, definirIdOcupado] = useState(null);
-  const [edicaoNome, definirEdicaoNome] = useState(null);
   const [busca, definirBusca] = useState('');
   const [editor, definirEditor] = useState(null);
+  const [leitura, definirLeitura] = useState(null);
+  const [janelaArquivos, definirJanelaArquivos] = useState(false);
+  const [telaCheia, definirTelaCheia] = useState(false);
   const temRascunho = useRef(false);
-  const campoArquivo = useRef(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -57,7 +181,9 @@ export default function PainelMateria({ materia }) {
     }
 
     definirEditor(null);
+    definirLeitura(null);
     definirBusca('');
+    definirJanelaArquivos(false);
     carregar();
     return () => {
       cancelado = true;
@@ -78,16 +204,53 @@ export default function PainelMateria({ materia }) {
     });
   }
 
-  async function abrirDocumento(id) {
-    if (!(await confirmarDescarte())) return;
+  // Busca o documento inteiro: a lista só traz os dados de cabeçalho.
+  async function carregarDocumento(id) {
+    if (!(await confirmarDescarte())) return null;
 
     definirIdOcupado(id);
     const resultado = await executarAcao(obterDocumento, id);
     definirIdOcupado(null);
-    if (!resultado.sucesso) return;
+    return resultado.sucesso ? resultado.dados : null;
+  }
+
+  // Clique no título: abre a leitura, sem barra de ferramentas.
+  async function abrirLeitura(id) {
+    const documento = await carregarDocumento(id);
+    if (!documento) return;
 
     temRascunho.current = false;
-    definirEditor({ documento: resultado.dados });
+    definirEditor(null);
+    definirLeitura({ documento });
+  }
+
+  // Clique no lápis: abre o editor com as ferramentas de formatação.
+  async function abrirEdicao(id) {
+    const documento = await carregarDocumento(id);
+    if (!documento) return;
+
+    temRascunho.current = false;
+    definirTelaCheia(false);
+    definirLeitura(null);
+    definirEditor({ documento });
+  }
+
+  async function excluirDaLista(documento) {
+    const confirmou = await confirmar({
+      titulo: 'Excluir documento?',
+      mensagem: `O documento "${documento.titulo}" será excluído. Essa ação não pode ser desfeita.`,
+      textoConfirmar: 'Excluir',
+      perigoso: true,
+    });
+    if (!confirmou) return;
+
+    definirIdOcupado(documento.id);
+    const resultado = await executarAcao(excluirDocumento, documento.id);
+    definirIdOcupado(null);
+    if (!resultado.sucesso) return;
+
+    aoExcluirDocumento(documento.id);
+    toast.success('Documento excluído.');
   }
 
   async function abrirNovoDocumento() {
@@ -109,23 +272,23 @@ export default function PainelMateria({ materia }) {
     definirDocumentos((atuais) => atuais.filter((d) => chaveDeId(d.id) !== chaveDeId(id)));
     temRascunho.current = false;
     definirEditor(null);
+    definirLeitura((atual) => (chaveDeId(atual?.documento?.id) === chaveDeId(id) ? null : atual));
   }
 
-  // Importa um arquivo, venha ele do seletor ou de um arrastar e soltar.
-  // Um .zip é aberto no servidor: o que vem dentro entra como arquivo normal.
+  // Importa um arquivo, venha do seletor, do arrastar ou de uma colagem no editor.
   async function importar(arquivo) {
-    if (!arquivo) return;
+    if (!arquivo) return null;
 
     const pacote = ehArquivoZip(arquivo.name);
     if (!pacote && !identificarTipoArquivo(arquivo.name)) {
       toast.error(`Tipo de arquivo não aceito. Use: ${EXTENSOES_ACEITAS_COM_ZIP.join(', ')}.`);
-      return;
+      return null;
     }
 
     const limite = pacote ? LIMITE_BYTES_ZIP : LIMITE_BYTES_ARQUIVO;
     if (arquivo.size > limite) {
       toast.error(`O arquivo tem ${formatarTamanho(arquivo.size)}. O limite é ${formatarTamanho(limite)}.`);
-      return;
+      return null;
     }
 
     const formulario = new FormData();
@@ -135,7 +298,7 @@ export default function PainelMateria({ materia }) {
     definirEnviando(true);
     const resultado = await executarAcao(pacote ? importarZipNaMateria : importarArquivo, formulario);
     definirEnviando(false);
-    if (!resultado.sucesso) return;
+    if (!resultado.sucesso) return null;
 
     const novos = pacote ? resultado.dados.arquivos : [resultado.dados];
     definirArquivos((atuais) => [...atuais, ...novos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
@@ -146,8 +309,6 @@ export default function PainelMateria({ materia }) {
     }
 
     toast.success('Arquivo importado.');
-    // Devolvido para quem precisa do registro logo em seguida, como o editor
-    // de documento ao inserir uma imagem recém-enviada.
     return resultado.dados;
   }
 
@@ -172,8 +333,7 @@ export default function PainelMateria({ materia }) {
     else window.open(resultado.dados, '_blank');
   }
 
-  async function salvarNomeArquivo() {
-    const { id, nome } = edicaoNome;
+  async function renomear({ id, nome }) {
     definirIdOcupado(id);
     const resultado = await executarAcao(renomearArquivo, id, { nome });
     definirIdOcupado(null);
@@ -184,14 +344,13 @@ export default function PainelMateria({ materia }) {
         .map((a) => (chaveDeId(a.id) === chaveDeId(id) ? resultado.dados : a))
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
     );
-    definirEdicaoNome(null);
     toast.success('Nome alterado.');
   }
 
   async function removerArquivo(arquivo) {
     const confirmou = await confirmar({
       titulo: 'Excluir arquivo?',
-      mensagem: `O arquivo "${arquivo.nome}" será excluído desta matéria. Essa ação não pode ser desfeita.`,
+      mensagem: `O arquivo "${arquivo.nome}" será excluído desta matéria. Se ele aparecer em algum documento, a imagem deixará de carregar.`,
       textoConfirmar: 'Excluir',
       perigoso: true,
     });
@@ -208,7 +367,6 @@ export default function PainelMateria({ materia }) {
 
   const termo = normalizarTexto(busca.trim());
   const documentosFiltrados = termo ? documentos.filter((d) => normalizarTexto(d.titulo).includes(termo)) : documentos;
-  const arquivosFiltrados = termo ? arquivos.filter((a) => normalizarTexto(a.nome).includes(termo)) : arquivos;
 
   if (carregando) {
     return (
@@ -237,55 +395,37 @@ export default function PainelMateria({ materia }) {
           <div className="min-w-0">
             <h2 className="text-base font-semibold wrap-anywhere text-texto">{materia.nome}</h2>
             {materia.descricao && <p className="mt-1 text-sm wrap-anywhere text-texto-suave">{materia.descricao}</p>}
-            <p className="meta mt-1.5">
-              {documentos.length} documento(s) · {arquivos.length} arquivo(s)
-            </p>
+            <p className="meta mt-1.5">{documentos.length} documento(s)</p>
           </div>
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
               <label htmlFor="busca-materia" className="sr-only">
-                Buscar nesta matéria
+                Buscar documento nesta matéria
               </label>
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-texto-fraco" aria-hidden="true" />
               <input
                 id="busca-materia"
                 type="search"
-                placeholder="Buscar nesta matéria…"
+                placeholder="Buscar documento…"
                 className="campo-entrada campo-busca py-1.5 text-xs"
                 value={busca}
                 onChange={(evento) => definirBusca(evento.target.value)}
               />
             </div>
-            <button type="button" className="botao-secundario" onClick={abrirNovoDocumento}>
-              <Plus className="size-3.5" aria-hidden="true" />
-              Documento
-            </button>
-            <button
-              type="button"
-              className="botao-primario"
-              disabled={enviando}
-              onClick={() => campoArquivo.current?.click()}
-            >
+            <button type="button" className="botao-secundario" onClick={() => definirJanelaArquivos(true)} disabled={enviando}>
               {enviando ? (
                 <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
               ) : (
-                <Upload className="size-3.5" aria-hidden="true" />
+                <Paperclip className="size-3.5" aria-hidden="true" />
               )}
-              {enviando ? 'Importando…' : 'Importar arquivo'}
+              Arquivos
+              <span className="selo">{arquivos.length}</span>
             </button>
-            <input
-              ref={campoArquivo}
-              type="file"
-              accept={EXTENSOES_ACEITAS_COM_ZIP.join(',')}
-              className="sr-only"
-              disabled={enviando}
-              onChange={(evento) => {
-                const [arquivo] = evento.target.files ?? [];
-                evento.target.value = '';
-                importar(arquivo);
-              }}
-            />
+            <button type="button" className="botao-primario" onClick={abrirNovoDocumento}>
+              <Plus className="size-3.5" aria-hidden="true" />
+              Documento
+            </button>
           </div>
         </div>
 
@@ -295,6 +435,48 @@ export default function PainelMateria({ materia }) {
           </div>
         )}
       </header>
+
+      {leitura && (
+        <article className="cartao" aria-label={`Leitura: ${leitura.documento.titulo}`}>
+          <div className="cartao-cabecalho">
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold wrap-anywhere text-texto">{leitura.documento.titulo}</h3>
+              <p className="meta mt-0.5">Atualizado em {formatarData(leitura.documento.atualizado_em)}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button type="button" className="botao-secundario" onClick={() => definirTelaCheia(true)}>
+                <Maximize2 className="size-3.5" aria-hidden="true" />
+                Tela cheia
+              </button>
+              <BotaoPdf
+                titulo={leitura.documento.titulo}
+                conteudo={paraHtml(leitura.documento.conteudo)}
+                subtitulo={`Atualizado em ${formatarData(leitura.documento.atualizado_em)}`}
+              />
+              <button type="button" className="botao-secundario" onClick={() => abrirEdicao(leitura.documento.id)}>
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Editar
+              </button>
+              <button type="button" className="botao-icone" aria-label="Fechar leitura" onClick={() => definirLeitura(null)}>
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <div className="cartao-corpo">
+            <VisualizadorRico conteudo={paraHtml(leitura.documento.conteudo)} />
+          </div>
+        </article>
+      )}
+
+      {telaCheia && leitura && (
+        <LeitorTelaCheia
+          titulo={leitura.documento.titulo}
+          subtitulo={`Atualizado em ${formatarData(leitura.documento.atualizado_em)}`}
+          conteudo={paraHtml(leitura.documento.conteudo)}
+          aoEditar={() => abrirEdicao(leitura.documento.id)}
+          aoFechar={() => definirTelaCheia(false)}
+        />
+      )}
 
       {editor && (
         <EditorDocumento
@@ -309,135 +491,73 @@ export default function PainelMateria({ materia }) {
         />
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section className="cartao" aria-labelledby="titulo-documentos">
-          <div className="cartao-cabecalho">
-            <h3 id="titulo-documentos" className="titulo-cartao">
-              Documentos
-            </h3>
-            <span className="meta">{documentosFiltrados.length}</span>
-          </div>
-          <div className="cartao-corpo">
-            {documentosFiltrados.length === 0 ? (
-              <p className="py-6 text-center text-sm text-texto-fraco">
-                {termo ? `Nada com o nome "${busca.trim()}".` : 'Nenhum documento ainda. Crie um para escrever na plataforma.'}
-              </p>
-            ) : (
-              <ul className="space-y-0.5">
-                {documentosFiltrados.map((documento) => {
-                  const aberto = chaveDeId(editor?.documento?.id) === chaveDeId(documento.id);
-                  return (
-                    <li key={`doc-${documento.id}`}>
-                      <button
-                        type="button"
-                        className={`linha linha-clicavel ${aberto ? 'linha-ativa' : ''}`}
-                        onClick={() => abrirDocumento(documento.id)}
-                        disabled={chaveDeId(idOcupado) === chaveDeId(documento.id)}
-                      >
-                        <FileText className="size-4 shrink-0 text-texto-fraco" aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate">{documento.titulo}</span>
-                        <span className="meta shrink-0">{formatarData(documento.atualizado_em)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </section>
-
-        <section className="cartao" aria-labelledby="titulo-arquivos">
-          <div className="cartao-cabecalho">
-            <h3 id="titulo-arquivos" className="titulo-cartao">
-              Arquivos importados
-            </h3>
-            <span className="meta">{arquivosFiltrados.length}</span>
-          </div>
-          <div className="cartao-corpo">
-            {arquivosFiltrados.length === 0 ? (
-              <div className="area-solta px-4 py-6 text-center">
-                <p className="text-sm text-texto-suave">
-                  {termo ? `Nada com o nome "${busca.trim()}".` : 'Arraste um arquivo para cá'}
-                </p>
-                {!termo && (
-                  <>
-                    <p className="texto-apoio mt-1">ou use o botão “Importar arquivo” acima.</p>
-                    <button type="button" className="botao-secundario mt-3" onClick={() => campoArquivo.current?.click()}>
-                      <Upload className="size-3.5" aria-hidden="true" />
-                      Escolher arquivo
-                    </button>
-                  </>
-                )}
-              </div>
-            ) : (
-              <ul className="space-y-0.5">
-                {arquivosFiltrados.map((arquivo) => {
-                  const ocupado = chaveDeId(idOcupado) === chaveDeId(arquivo.id);
-                  const rotuloTipo = TIPOS_ARQUIVO.find(({ mime }) => mime === arquivo.tipo_mime)?.rotulo ?? arquivo.tipo_mime;
-                  const editando = edicaoNome !== null && chaveDeId(edicaoNome.id) === chaveDeId(arquivo.id);
-
-                  if (editando) {
-                    return (
-                      <li key={`arq-${arquivo.id}`} className="flex items-center gap-1.5 px-2 py-1.5">
-                        <input
-                          autoFocus
-                          aria-label="Novo nome"
-                          className="campo-entrada py-1"
-                          maxLength={200}
-                          value={edicaoNome.nome}
-                          onChange={(evento) => definirEdicaoNome({ ...edicaoNome, nome: evento.target.value })}
-                          onKeyDown={(evento) => {
-                            if (evento.key === 'Enter') salvarNomeArquivo();
-                            if (evento.key === 'Escape') definirEdicaoNome(null);
-                          }}
-                        />
-                        <button type="button" className="botao-icone" aria-label="Salvar nome" onClick={salvarNomeArquivo} disabled={ocupado}>
-                          <Check className="size-4" aria-hidden="true" />
-                        </button>
-                        <button type="button" className="botao-icone" aria-label="Cancelar edição" onClick={() => definirEdicaoNome(null)}>
-                          <X className="size-4" aria-hidden="true" />
-                        </button>
-                      </li>
-                    );
-                  }
-
-                  return (
-                    <li key={`arq-${arquivo.id}`} className="group flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-superficie-2">
-                      <FileText className="size-4 shrink-0 text-texto-fraco" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate text-sm text-texto">{arquivo.nome}</span>
-                      <span className="meta shrink-0">
-                        {rotuloTipo} · {formatarTamanho(Number(arquivo.tamanho_bytes))}
-                      </span>
-                      <span className="flex shrink-0 items-center">
-                        <button type="button" className="botao-icone" aria-label={`Abrir ${arquivo.nome}`} onClick={() => visualizarArquivo(arquivo)} disabled={ocupado}>
-                          <ExternalLink className="size-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          className="botao-icone"
-                          aria-label={`Renomear ${arquivo.nome}`}
-                          onClick={() => definirEdicaoNome({ id: arquivo.id, nome: arquivo.nome })}
-                          disabled={ocupado}
-                        >
-                          <Pencil className="size-3.5" aria-hidden="true" />
-                        </button>
-                        <button type="button" className="botao-perigo" aria-label={`Excluir ${arquivo.nome}`} onClick={() => removerArquivo(arquivo)} disabled={ocupado}>
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                        </button>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            <p className="texto-apoio mt-3">
-              Aceitos: {TIPOS_ARQUIVO.map(({ rotulo }) => rotulo).join(', ')} e pacotes .zip (abertos na importação). Limite de{' '}
-              {formatarTamanho(LIMITE_BYTES_ARQUIVO)} por arquivo e {formatarTamanho(LIMITE_BYTES_ZIP)} por pacote.
+      <section className="cartao" aria-labelledby="titulo-documentos">
+        <div className="cartao-cabecalho">
+          <h3 id="titulo-documentos" className="titulo-cartao">
+            Documentos
+          </h3>
+          <span className="meta">{documentosFiltrados.length}</span>
+        </div>
+        <div className="cartao-corpo">
+          {documentosFiltrados.length === 0 ? (
+            <p className="py-6 text-center text-sm text-texto-fraco">
+              {termo ? `Nada com o nome "${busca.trim()}".` : 'Nenhum documento ainda. Crie um para escrever na plataforma.'}
             </p>
-          </div>
-        </section>
-      </div>
+          ) : (
+            <ul className="space-y-0.5">
+              {documentosFiltrados.map((documento) => {
+                const abertoId = editor?.documento?.id ?? leitura?.documento?.id;
+                const aberto = chaveDeId(abertoId) === chaveDeId(documento.id);
+                const ocupado = chaveDeId(idOcupado) === chaveDeId(documento.id);
+                return (
+                  <li key={documento.id} className={`flex items-center gap-1 rounded-md ${aberto ? 'bg-destaque-suave' : ''}`}>
+                    <button
+                      type="button"
+                      className="linha linha-clicavel"
+                      onClick={() => abrirLeitura(documento.id)}
+                      disabled={ocupado}
+                    >
+                      <FileText className="size-4 shrink-0 text-texto-fraco" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{documento.titulo}</span>
+                      <span className="meta shrink-0">{formatarData(documento.atualizado_em)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="botao-icone shrink-0"
+                      aria-label={`Editar ${documento.titulo}`}
+                      onClick={() => abrirEdicao(documento.id)}
+                      disabled={ocupado}
+                    >
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="botao-perigo shrink-0"
+                      aria-label={`Excluir ${documento.titulo}`}
+                      onClick={() => excluirDaLista(documento)}
+                      disabled={ocupado}
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {janelaArquivos && (
+        <JanelaArquivos
+          arquivos={arquivos}
+          ocupadoId={idOcupado}
+          aoAbrir={visualizarArquivo}
+          aoRenomear={renomear}
+          aoExcluir={removerArquivo}
+          aoImportar={importar}
+          aoFechar={() => definirJanelaArquivos(false)}
+        />
+      )}
     </div>
   );
 }

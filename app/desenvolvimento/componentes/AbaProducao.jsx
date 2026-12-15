@@ -270,7 +270,7 @@ export default function AbaProducao({ projetos, definirProjetos, ferramentas, pa
     return confirmar({ titulo, mensagem, textoConfirmar: 'Continuar', perigoso: true });
   }
 
-  async function abrirSpec(id) {
+  async function abrirSpec(id, modo = 'leitura') {
     const podeAbrir = await confirmarDescarteDoRascunho(
       'Abrir outra spec?',
       'A spec aberta tem alterações não salvas. Se continuar, elas serão perdidas.',
@@ -287,6 +287,7 @@ export default function AbaProducao({ projetos, definirProjetos, ferramentas, pa
         titulo: resultado.dados.titulo_spec,
         conteudo: resultado.dados.spec_gerado,
         modelo: resultado.dados.modelo,
+        modo,
       }),
     );
   }
@@ -366,6 +367,8 @@ export default function AbaProducao({ projetos, definirProjetos, ferramentas, pa
         titulo: dados.titulo_spec,
         conteudo: resultado.dados.specGerado,
         modelo: resultado.dados.modelo,
+        // A spec recém-gerada abre em leitura; editar é um passo consciente.
+        modo: 'leitura',
       }),
     );
     definirVersaoHistorico((versao) => versao + 1);
@@ -472,6 +475,8 @@ export default function AbaProducao({ projetos, definirProjetos, ferramentas, pa
               <ResultadoSpec
                 key={specAberta.chave}
                 spec={specAberta}
+                modo={specAberta.modo}
+                aoEditar={(id) => abrirSpec(id, 'edicao')}
                 aoConteudoSalvo={aoConteudoSalvo}
                 aoFechar={fecharSpec}
                 aoMudarRascunho={definirRascunhoAlterado}

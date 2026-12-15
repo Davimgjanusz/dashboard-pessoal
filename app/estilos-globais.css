@@ -658,6 +658,62 @@ h1 {
   font-size: 0.875rem;
 }
 
+/* --------------------------------------------------------------------------
+   6. Editor visual
+   -------------------------------------------------------------------------- */
+
+.conteudo-rico {
+  min-height: 20rem;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 1rem;
+  background-color: var(--superficie);
+}
+
+/* Texto de ajuda enquanto o documento está vazio. */
+.conteudo-rico p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--texto-fraco);
+}
+
+/* Leitura: mesma renderização do editor, com respiro de página. */
+.leitura-rica {
+  padding: 0.25rem 0;
+}
+
+.leitura-rica img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+.leitura-rica:focus {
+  outline: none;
+}
+
+.conteudo-rico:focus {
+  outline: none;
+}
+
+.conteudo-rico .ProseMirror-selectednode {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+.conteudo-rico img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+.conteudo-rico mark {
+  border-radius: 3px;
+  padding: 0.0625rem 0.125rem;
+}
+
 /* Imagens do Markdown: nunca estouram a coluna e ganham moldura discreta. */
 .prose :where(img) {
   max-width: 100%;
@@ -665,4 +721,45 @@ h1 {
   border: 1px solid var(--borda);
   border-radius: var(--radius-md);
   background-color: var(--superficie-2);
+}
+
+/* Leitura em tela cheia: o documento vira uma folha centralizada, com margens
+   largas como em um editor de texto. Acompanha o tema claro/escuro. */
+.folha-leitura {
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 3rem 3.5rem 4rem;
+  background-color: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--sombra-flutuante);
+}
+
+@media (max-width: 48rem) {
+  .folha-leitura {
+    padding: 1.75rem 1.25rem 2.5rem;
+  }
+}
+
+.folha-titulo {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+
+.folha-apoio {
+  margin: 0.4rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--texto-fraco);
+}
+
+/* Na folha o texto respira mais do que no cartão do dashboard. */
+.folha-leitura .leitura-rica {
+  margin-top: 1.75rem;
+  font-size: 1rem;
+  line-height: 1.75;
 }
