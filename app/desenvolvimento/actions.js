@@ -13,6 +13,7 @@ import {
   esquemaProjeto,
 } from './esquemas';
 import { montarPrompt, removerBlocoExterno } from './montarPrompt';
+import { gerarLinkArquivo, removerArquivos } from './armazenamentoArquivos';
 
 const TEMPO_LIMITE_GEMINI_MS = 120000;
 
@@ -194,6 +195,14 @@ export async function excluirProjeto(idRecebido) {
     const id = validar(esquemaId, idRecebido);
     const supabase = obterClienteSupabase();
 
+    const arquivos = exigirDados(
+      await supabase
+        .from('projeto_documentos')
+        .select('arquivo_caminho')
+        .eq('projeto_id', id)
+        .not('arquivo_caminho', 'is', null),
+    ).map(({ arquivo_caminho }) => arquivo_caminho);
+
     // Os registros dependentes saem primeiro para não violar as chaves estrangeiras.
     for (const tabela of ['projeto_documentos', 'projeto_ferramentas', 'producao_specs']) {
       exigirDados(await supabase.from(tabela).delete().eq('projeto_id', id));
@@ -201,6 +210,7 @@ export async function excluirProjeto(idRecebido) {
     exigirExclusao(
       await supabase.from('projetos').delete().eq('id', id).select('id'),
     );
+    await removerArquivos(arquivos);
     return null;
   });
 }
@@ -225,15 +235,41 @@ export async function listarDocumentosDoProjeto(projetoIdRecebido) {
 
 export async function criarDocumento(dadosRecebidos) {
   return protegerAcao('Não foi possível criar o documento.', async () => {
-    const { projeto_id, tipo, titulo, conteudo } = validar(esquemaDocumento, dadosRecebidos);
+    const { projeto_id, tipo, titulo, conteudo, arquivo_caminho, arquivo_nome, arquivo_tipo } =
+      validar(esquemaDocumento, dadosRecebidos);
 
     return exigirDados(
       await obterClienteSupabase()
         .from('projeto_documentos')
-        .insert({ projeto_id, tipo, titulo, conteudo })
+        .insert({
+          projeto_id,
+          tipo,
+          titulo,
+          conteudo,
+          arquivo_caminho: arquivo_caminho ?? null,
+          arquivo_nome: arquivo_nome ?? null,
+          arquivo_tipo: arquivo_tipo ?? null,
+        })
         .select()
         .single(),
     );
+  });
+}
+
+export async function obterLinkArquivoDocumento(idRecebido) {
+  return protegerAcao('Não foi possível abrir o arquivo original.', async () => {
+    const id = validar(esquemaId, idRecebido);
+    const documento = exigirDados(
+      await obterClienteSupabase()
+        .from('projeto_documentos')
+        .select('arquivo_caminho')
+        .eq('id', id)
+        .single(),
+    );
+    if (!documento.arquivo_caminho) {
+      throw new ErroAmigavel('Este documento não tem um arquivo original.');
+    }
+    return gerarLinkArquivo(documento.arquivo_caminho);
   });
 }
 
@@ -256,14 +292,15 @@ export async function atualizarDocumento(idRecebido, dadosRecebidos) {
 export async function excluirDocumento(idRecebido) {
   return protegerAcao('Não foi possível excluir o documento.', async () => {
     const id = validar(esquemaId, idRecebido);
+    const supabase = obterClienteSupabase();
 
-    exigirExclusao(
-      await obterClienteSupabase()
-        .from('projeto_documentos')
-        .delete()
-        .eq('id', id)
-        .select('id'),
+    const { arquivo_caminho } = exigirDados(
+      await supabase.from('projeto_documentos').select('arquivo_caminho').eq('id', id).single(),
     );
+    exigirExclusao(
+      await supabase.from('projeto_documentos').delete().eq('id', id).select('id'),
+    );
+    await removerArquivos(arquivo_caminho ? [arquivo_caminho] : []);
     return null;
   });
 }

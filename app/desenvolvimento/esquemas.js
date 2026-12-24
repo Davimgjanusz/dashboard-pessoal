@@ -68,6 +68,9 @@ export const esquemaDocumento = esquemaConteudoDocumento.extend({
   tipo: z.enum(obterValores(TIPOS_DOCUMENTO), {
     error: 'Tipo de documento inválido.',
   }),
+  arquivo_caminho: z.string().nullish(),
+  arquivo_nome: z.string().nullish(),
+  arquivo_tipo: z.string().nullish(),
 });
 
 export const esquemaGeracaoSpec = z.object({

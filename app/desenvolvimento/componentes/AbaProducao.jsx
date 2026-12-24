@@ -5,10 +5,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Copy, Download, LoaderCircle, Sparkles } from 'lucide-react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-toastify';
-import { gerarSpec } from '../actions';
+import { gerarSpecAction } from '@/app/actions/gerar-spec';
 import { CATEGORIAS_FERRAMENTA } from '../constantes';
 import { esquemaGeracaoSpec } from '../esquemas';
-import { executarAcao } from '../executarAcao';
 import CampoFormulario from './CampoFormulario';
 import MensagemVazia from './MensagemVazia';
 import VisualizadorMarkdown from './VisualizadorMarkdown';
@@ -171,14 +170,18 @@ export default function AbaProducao({ projetos, ferramentas }) {
   }, [specGerada]);
 
   async function aoGerar(dados) {
-    const resultado = await executarAcao(gerarSpec, dados);
-    if (!resultado.sucesso) return;
+    try {
+      const resultado = await gerarSpecAction(dados);
+      if (!resultado.sucesso) {
+        toast.error(resultado.erro || 'Erro ao gerar a spec.');
+        return;
+      }
 
-    definirSpecGerada({ titulo: dados.titulo_spec, conteudo: resultado.dados.specGerado });
-    if (resultado.dados.salvo) {
-      toast.success('Spec gerada e salva!');
-    } else {
-      toast.warning('A spec foi gerada, mas não foi salva no banco. Copie ou baixe o arquivo.');
+      definirSpecGerada({ titulo: dados.titulo_spec, conteudo: resultado.specGerado });
+      toast.success('Spec gerada com sucesso!');
+    } catch (erro) {
+      console.error('Erro ao gerar spec:', erro);
+      toast.error('Não foi possível gerar a spec. Verifique o console para mais detalhes.');
     }
   }
 
