@@ -2,12 +2,12 @@
 export default function CampoFormulario({ rotulo, idCampo, erro, children }) {
   return (
     <div>
-      <label htmlFor={idCampo} className="mb-1.5 block text-sm font-medium text-slate-300">
+      <label htmlFor={idCampo} className="rotulo-campo">
         {rotulo}
       </label>
       {children}
       {erro && (
-        <p role="alert" className="mt-1.5 text-xs text-red-400">
+        <p role="alert" className="mt-1.5 text-xs text-perigo">
           {erro.message}
         </p>
       )}
