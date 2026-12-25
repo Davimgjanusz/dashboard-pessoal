@@ -11,17 +11,8 @@ export {
   obterRotulo,
 } from '@/biblioteca/arquivos';
 
-// Modelos do Google Gemini oferecidos na geração da spec. Os códigos vêm da
-// documentação oficial (ai.google.dev). Se algum for descontinuado, a geração
-// mostra uma mensagem pedindo para escolher outro.
-export const MODELOS_GEMINI = [
-  { valor: 'gemini-3.6-flash', rotulo: 'Gemini 3.6 Flash (estável, recomendado)' },
-  { valor: 'gemini-3.8-flash', rotulo: 'Gemini 3.8 Flash (mais capaz, novo)' },
-  { valor: 'gemini-3.5-flash-lite', rotulo: 'Gemini 3.5 Flash-Lite (rápido e econômico)' },
-  { valor: 'gemini-3.1-pro-preview', rotulo: 'Gemini 3.1 Pro (preview)' },
-];
-
-export const MODELO_PADRAO = 'gemini-3.6-flash';
+// Modelos oferecidos na geração da spec. A lista é a mesma do Celo.
+export { MODELOS_GEMINI, MODELO_PADRAO } from '@/biblioteca/modelosIA';
 
 // Bucket do Supabase Storage onde os arquivos do diretório ficam guardados.
 export const NOME_BUCKET_ARMAZENAMENTO = 'diretorio';

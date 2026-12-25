@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, X } from 'lucide-react';
+import { LayoutDashboard, Menu, X } from 'lucide-react';
 import { ToastContainer } from 'react-toastify';
 import MarcaGlifo from './MarcaGlifo';
 import { ProvedorConfirmacao } from './ProvedorConfirmacao';
@@ -35,6 +35,20 @@ function Marca() {
   );
 }
 
+function ItemNavegacao({ href, rotulo, Icone, ativo, aoNavegar }) {
+  return (
+    <Link
+      href={href}
+      onClick={aoNavegar}
+      aria-current={ativo ? 'page' : undefined}
+      className={`linha linha-clicavel ${ativo ? 'linha-ativa' : ''}`}
+    >
+      <Icone className={`size-4 shrink-0 ${ativo ? 'text-destaque' : 'text-texto-fraco'}`} aria-hidden="true" />
+      <span className="truncate">{rotulo}</span>
+    </Link>
+  );
+}
+
 function ConteudoBarraLateral({ aoNavegar }) {
   const caminho = usePathname();
 
@@ -43,24 +57,21 @@ function ConteudoBarraLateral({ aoNavegar }) {
       <Marca />
 
       <nav aria-label="Módulos" className="min-h-0 flex-1 overflow-y-auto">
-        <p className="mb-1.5 px-2 font-mono text-[0.6875rem] tracking-wider text-texto-fraco uppercase">Módulos</p>
+        <ItemNavegacao
+          href="/"
+          rotulo="Painel central"
+          Icone={LayoutDashboard}
+          ativo={caminho === '/'}
+          aoNavegar={aoNavegar}
+        />
+
+        <p className="mt-4 mb-1.5 px-2 font-mono text-[0.6875rem] tracking-wider text-texto-fraco uppercase">Módulos</p>
         <ul className="space-y-0.5">
-          {MODULOS.map(({ href, rotulo, Icone }) => {
-            const ativo = caminho.startsWith(href);
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  onClick={aoNavegar}
-                  aria-current={ativo ? 'page' : undefined}
-                  className={`linha linha-clicavel ${ativo ? 'linha-ativa' : ''}`}
-                >
-                  <Icone className={`size-4 shrink-0 ${ativo ? 'text-destaque' : 'text-texto-fraco'}`} aria-hidden="true" />
-                  <span className="truncate">{rotulo}</span>
-                </Link>
-              </li>
-            );
-          })}
+          {MODULOS.map((modulo) => (
+            <li key={modulo.href}>
+              <ItemNavegacao {...modulo} ativo={caminho.startsWith(modulo.href)} aoNavegar={aoNavegar} />
+            </li>
+          ))}
         </ul>
       </nav>
 

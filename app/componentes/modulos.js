@@ -1,4 +1,4 @@
-import { BookOpen, Code2 } from 'lucide-react';
+import { BookOpen, Code2, Sparkles } from 'lucide-react';
 
 // Identidade do dashboard. Para renomear, altere só estas duas linhas.
 export const NOME_APLICATIVO = 'Segundo Cérebro';
@@ -6,6 +6,12 @@ export const DESCRICAO_APLICATIVO = 'Dashboard pessoal';
 
 // Módulos que aparecem na barra lateral, na ordem em que são listados.
 export const MODULOS = [
+  {
+    href: '/celo',
+    rotulo: 'Celo',
+    descricao: 'Agente pessoal por voz: agenda, e-mails, notícias e o seu segundo cérebro.',
+    Icone: Sparkles,
+  },
   {
     href: '/desenvolvimento',
     rotulo: 'Desenvolvimento',

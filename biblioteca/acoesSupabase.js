@@ -48,6 +48,21 @@ export function exigirDados({ data: dados, error: erro }) {
   return dados;
 }
 
+const LINHAS_POR_PAGINA = 1000;
+
+// O Supabase devolve no máximo 1000 linhas por consulta: lê em páginas até o fim.
+// Recebe uma função que cria a consulta, já com uma ordenação que não se repete.
+export async function lerTodasAsLinhas(criarConsulta) {
+  const linhas = [];
+  for (;;) {
+    const pagina = exigirDados(
+      await criarConsulta().range(linhas.length, linhas.length + LINHAS_POR_PAGINA - 1),
+    );
+    linhas.push(...pagina);
+    if (pagina.length < LINHAS_POR_PAGINA) return linhas;
+  }
+}
+
 export function exigirSucessoArmazenamento(erro) {
   if (erro) {
     console.error('Erro do Supabase Storage:', erro);

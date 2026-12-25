@@ -1,9 +1,9 @@
 'use server';
 
 import { randomUUID } from 'node:crypto';
-import { GoogleGenAI } from '@google/genai';
 import { obterClienteSupabase } from '@/biblioteca/clienteSupabase';
 import { ErroAmigavel } from '@/biblioteca/ErroAmigavel';
+import { criarClienteGemini, traduzirErroGemini } from '@/biblioteca/gemini';
 import { LIMITE_BYTES_ZIP, ehArquivoZip } from '@/biblioteca/arquivos';
 import { lerPacoteZip } from '@/biblioteca/pacoteZip';
 import {
@@ -33,6 +33,7 @@ import { caminhoDoArquivo } from './diretorioUtils';
 import { montarPrompt, removerBlocoExterno } from './montarPrompt';
 
 const TEMPO_LIMITE_GEMINI_MS = 120000;
+const ERRO_PADRAO_GEMINI = 'Não foi possível gerar a spec com o Gemini.';
 
 /* -------------------------------------------------------------------------- */
 /* Funções auxiliares                                                          */
@@ -558,7 +559,9 @@ async function enviarParaFilesApi(cliente, { nome, mime, bytes }, enviados) {
   } catch (erro) {
     if (erro instanceof ErroAmigavel) throw erro;
     console.error('Erro da Files API do Gemini:', erro);
-    throw new ErroAmigavel(traduzirErroGemini(erro));
+    throw new ErroAmigavel(
+      traduzirErroGemini(erro, { modelo: MODELO_PADRAO, mensagemPadrao: ERRO_PADRAO_GEMINI }),
+    );
   }
 }
 
@@ -593,44 +596,6 @@ async function montarPartesDosArquivos(cliente, conteudos, enviados) {
   return partes;
 }
 
-function traduzirErroGemini(erro, modelo = MODELO_PADRAO) {
-  const mensagemOriginal = erro.message ?? '';
-
-  if (erro.name === 'AbortError' || /timed? ?out/i.test(mensagemOriginal)) {
-    return 'O Gemini demorou demais para responder. Tente novamente.';
-  }
-  if (
-    mensagemOriginal.includes('API_KEY_INVALID') ||
-    erro.status === 401 ||
-    erro.status === 403
-  ) {
-    return 'O Gemini recusou a chave. Confira GEMINI_API_KEY no arquivo .env.local.';
-  }
-  if (erro.status === 404) {
-    return `O modelo "${modelo}" não está disponível para esta chave ou foi descontinuado. Escolha outro modelo no seletor e gere novamente.`;
-  }
-  if (erro.status === 429) {
-    return 'O limite de uso do Gemini foi atingido. Aguarde um pouco e tente novamente.';
-  }
-  if (erro.status >= 500) {
-    return 'O Gemini está indisponível no momento. Tente novamente em instantes.';
-  }
-  return 'Não foi possível gerar a spec com o Gemini.';
-}
-
-function criarClienteGemini() {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new ErroAmigavel(
-      'Gemini não configurado: preencha GEMINI_API_KEY no arquivo .env.local e reinicie o servidor.',
-    );
-  }
-
-  return new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
-    httpOptions: { timeout: TEMPO_LIMITE_GEMINI_MS },
-  });
-}
-
 async function gerarTextoComGemini(cliente, partes, modelo) {
   let resposta;
   try {
@@ -640,7 +605,7 @@ async function gerarTextoComGemini(cliente, partes, modelo) {
     });
   } catch (erro) {
     console.error('Erro do Gemini:', erro);
-    throw new ErroAmigavel(traduzirErroGemini(erro, modelo));
+    throw new ErroAmigavel(traduzirErroGemini(erro, { modelo, mensagemPadrao: ERRO_PADRAO_GEMINI }));
   }
 
   // O texto vem vazio quando a resposta é bloqueada pelos filtros do modelo.
@@ -700,7 +665,7 @@ export async function gerarSpec(dadosRecebidos) {
       intuito,
       arquivos: arquivos.map((arquivo) => ({ ...arquivo, caminho: caminhoDoArquivo(pastas, arquivo) })),
     });
-    const cliente = criarClienteGemini();
+    const cliente = criarClienteGemini(TEMPO_LIMITE_GEMINI_MS);
     const enviadosNaApi = [];
     let specGerado;
     try {
