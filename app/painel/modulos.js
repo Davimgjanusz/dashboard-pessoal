@@ -1,5 +1,6 @@
 // Leitura dos módulos do dashboard para o Painel central e para o Celo.
 // Cada fonte falha sozinha: se uma tabela não existir, as outras aparecem mesmo assim.
+// Finanças fica de fora de propósito: o que passa por aqui vai para o modelo de IA do Celo.
 import 'server-only';
 import { DIVISOES } from '@/app/conhecimento/constantes';
 import { STATUS_PROJETO } from '@/app/desenvolvimento/constantes';

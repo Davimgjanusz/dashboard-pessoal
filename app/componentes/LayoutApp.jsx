@@ -79,7 +79,7 @@ function ConteudoBarraLateral({ aoNavegar }) {
         <p className="px-2 font-mono text-[0.6875rem] tracking-wider text-texto-fraco uppercase">Tema</p>
         <SeletorTema />
         <p className="px-2 text-[0.6875rem] leading-snug text-texto-fraco">
-          Uso local. Os dados ficam no seu Supabase.
+          Uso local. Os dados ficam no seu Supabase; os de finanças, só neste computador.
         </p>
       </div>
     </div>

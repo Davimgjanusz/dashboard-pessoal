@@ -1,4 +1,4 @@
-import { BookOpen, Code2, Sparkles } from 'lucide-react';
+import { BookOpen, Code2, Sparkles, Wallet } from 'lucide-react';
 
 // Identidade do dashboard. Para renomear, altere só estas duas linhas.
 export const NOME_APLICATIVO = 'Segundo Cérebro';
@@ -23,5 +23,11 @@ export const MODULOS = [
     rotulo: 'Base de conhecimento',
     descricao: 'Matérias, arquivos importados e documentos próprios.',
     Icone: BookOpen,
+  },
+  {
+    href: '/financas',
+    rotulo: 'Finanças',
+    descricao: 'Saldo, extrato, investimentos, assinaturas e metas com os números do banco.',
+    Icone: Wallet,
   },
 ];

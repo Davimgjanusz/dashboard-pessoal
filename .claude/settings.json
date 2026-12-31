@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "mcp__pierre__createSpendingLimit",
+      "mcp__pierre__confirmSpendingLimit",
+      "mcp__pierre__updateSpendingLimit",
+      "mcp__pierre__deleteSpendingLimit",
+      "mcp__pierre__manageClosingDate"
+    ]
+  }
+}

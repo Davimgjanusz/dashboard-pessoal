@@ -13,3 +13,6 @@ next-env.d.ts
 
 # Registros
 *.log
+
+# Planilhas pessoais, como a carteira de investimentos
+*.xlsx
