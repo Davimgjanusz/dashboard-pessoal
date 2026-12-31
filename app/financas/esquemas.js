@@ -70,6 +70,7 @@ export const esquemaArquivo = z.object({
   assinaturasDispensadas: z.array(z.string()).default([]),
   orcamentos: z.array(esquemaOrcamento).default([]),
   baseDaProjecao: esquemaBase.default({ entradas: null, gastos: null }),
-  // A última carteira lida, para quando o Pluggy não responder.
-  carteira: z.object({ itens: z.array(esquemaAplicacao), lidaEm: z.string() }).nullable().default(null),
+  // A última carteira lida, para quando o Pluggy não responder. É só uma cópia: se foi gravada em
+  // um formato antigo, é descartada, sem impedir a leitura das metas.
+  carteira: z.object({ itens: z.array(esquemaAplicacao), lidaEm: z.string() }).nullable().catch(null),
 });
